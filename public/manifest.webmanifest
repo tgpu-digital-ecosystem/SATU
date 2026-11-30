@@ -12,14 +12,20 @@
   "description": "Pembantu bisnes ringkas untuk peniaga mikro Malaysia.",
   "icons": [
     {
-      "src": "/satu-logo.png",
-      "sizes": "1024x1024",
+      "src": "/satu-app-192.png",
+      "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/satu-logo.png",
-      "sizes": "1024x1024",
+      "src": "/satu-app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/satu-maskable-512.png",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     }
