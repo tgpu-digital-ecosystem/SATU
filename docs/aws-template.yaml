@@ -1,0 +1,47 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: SATU 2.0 AWS Bedrock AI Gateway (Disabled by default — proposal template only)
+
+Parameters:
+  EnableAiDeployment:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: Keep false until founder explicitly approves AWS pilot spend (proposed cap USD 500).
+  BedrockRegion:
+    Type: String
+    Default: ap-southeast-1
+  PilotBudgetUsd:
+    Type: Number
+    Default: 500
+
+Conditions:
+  ShouldDeploy: !Equals [!Ref EnableAiDeployment, "true"]
+
+Resources:
+  SatuAiGatewayFunction:
+    Type: AWS::Serverless::Function
+    Condition: ShouldDeploy
+    Properties:
+      Runtime: nodejs22.x
+      Handler: index.handler
+      Timeout: 15
+      MemorySize: 256
+      Environment:
+        Variables:
+          BEDROCK_REGION: !Ref BedrockRegion
+          PILOT_BUDGET_USD: !Ref PilotBudgetUsd
+          ALLOWED_MODELS: amazon.nova-micro-v1:0,amazon.nova-lite-v1:0
+      InlineCode: |
+        exports.handler = async () => ({
+          statusCode: 503,
+          body: JSON.stringify({ error: "SATU AI Gateway not yet activated pending founder approval." })
+        });
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource:
+                - !Sub "arn:aws:bedrock:${BedrockRegion}::foundation-model/amazon.nova-micro-v1:0"
+                - !Sub "arn:aws:bedrock:${BedrockRegion}::foundation-model/amazon.nova-lite-v1:0"

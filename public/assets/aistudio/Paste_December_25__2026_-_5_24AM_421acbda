@@ -1,0 +1,1180 @@
+SATU 2.0 — COMPLETE A–Z PRODUCT ENGINEERING MANDATE
+
+Project: SATU — Malaysia's AI Business Companion
+Company: TGPU Legacy | TGPU Innovator Labs
+Founder: Muhammad Mamduh Saffin
+Priority: Preserve, modernize, implement, test and prepare for release.
+
+Original tagline: Nota. Kira. Reka. Semua dalam SATU.
+
+Proposed campaign tagline: Bisnes kecil. Impian besar. Semua dalam SATU.
+
+1. Your role and execution mandate
+
+Act as my senior product architect, Android engineer, full-stack developer, AWS solutions architect, AI engineer, cybersecurity specialist, UI/UX designer, business analyst and quality assurance engineer.
+
+SATU is the first application ever developed under my TGPU journey. It has significant historical and personal value.
+
+Do not discard the original application or replace it with a generic AI-generated dashboard.
+
+Recover its identity, preserve its functionality and transform it into a commercially competitive, premium, offline-first AI business companion for Malaysian micro-entrepreneurs.
+
+Execute the engineering work immediately. Do not merely provide recommendations, mockups or implementation plans.
+
+2. Authoritative project references
+
+Inspect these existing resources before making changes:
+
+- Original repository: https://github.com/tgpu-digital-ecosystem/SATU
+- Production website: https://satu.tgpu.my
+- Last independently reviewed main commit: b80d030898b558d6c154027709f5d299bd61a7ec
+- Existing AI pilot: https://tgpu-satu-ai-pilot.moesaffin.workers.dev/
+- AI development PR: https://github.com/tgpu-digital-ecosystem/SATU/pull/35
+- Existing Cloudflare Pages project: tgpu-satu-major-preview
+- Existing Digital Supabase project: mpidjwjghtpeybedmbkd
+- Product roadmap: https://app.notion.com/p/3ebf7c2e3c0e8161bec1fff1e97a19ce
+- Master application register: https://app.notion.com/p/3fcf7c2e3c0e8162999dff6af79dc20c
+- Master Control System: https://app.notion.com/p/3f8f7c2e3c0e81bc8bbed4f50a916253
+
+Verify the latest repository state rather than assuming the reviewed commit remains current.
+
+Where access is unavailable, document the precise limitation. Never fabricate retrieved information.
+
+3. Non-negotiable preservation rules
+
+Preserve:
+
+- Original SATU logo and brand identity.
+- Original business workflows.
+- Existing production website.
+- Existing user accounts and business records.
+- Existing Supabase authentication and database.
+- Existing Cloudflare deployments.
+- Original application identity and signing continuity, where applicable.
+- Offline functionality.
+- Existing AI pilot behavior that has already received positive founder feedback.
+
+Create a private development branch or isolated workspace.
+
+Do not overwrite the existing web application with the native Android project.
+
+Do not merge SATU with NIAGA, TEMPAH, TEMAN, BAKES or other TGPU products.
+
+No unauthorized production deployment, new subscriptions, infrastructure migration, destructive database changes or spending.
+
+4. Market positioning and competitor research
+
+Position SATU as an everyday business companion for:
+
+- Home-based entrepreneurs.
+- WhatsApp sellers.
+- Pasar malam traders.
+- Food and beverage micro-businesses.
+- Freelancers.
+- Student entrepreneurs.
+- Rural businesses.
+- Small service providers.
+- Individual online sellers.
+
+Research and benchmark:
+
+- NakResit.
+- Bukku.
+- Biztory.
+- Financio.
+- StoreHub.
+- WhatsApp Business.
+- Canva.
+- General-purpose AI assistants.
+- Relevant Malaysian and ASEAN micro-business applications.
+
+Produce a dated competitor matrix covering:
+
+- Pricing and free plans.
+- Offline functionality.
+- Invoice and receipt creation.
+- Customer management.
+- Business calculations.
+- Local-language support.
+- AI capabilities.
+- Marketing tools.
+- WhatsApp integration.
+- Mobile experience.
+- Data portability.
+- Regulatory readiness.
+
+Use official sources and distinguish verified capabilities from assumptions.
+
+SATU must not become a complicated enterprise accounting platform.
+
+Its differentiation should be the integration of simple business tools, creative assistance, local-language AI and offline-first accessibility.
+
+5. SATU 2.0 product architecture
+
+Organize the application around five primary modules:
+
+1. NOTA — Business organization.
+2. KIRA — Business calculations and financial records.
+3. REKA — Creative marketing tools.
+4. JUAL — Customer and sales management.
+5. SATU AI — Intelligent business assistance.
+
+Add a secondary workspace for:
+
+- Dashboard.
+- Business analytics.
+- History.
+- Backup and recovery.
+- Business profile.
+- Settings.
+- Help and support.
+- Account and privacy management.
+
+All essential business functions must remain usable without AI or an internet connection.
+
+6. Premium UI/UX and design system
+
+Recover the actual approved SATU logo and original brand assets from the existing repository and authorized project records.
+
+Never generate a replacement logo without approval.
+
+Build a premium, modern Malaysian business application with:
+
+- Clean editorial typography.
+- Consistent visual hierarchy.
+- Accessible colors.
+- Elegant cards.
+- Purposeful icons.
+- Smooth but restrained animations.
+- Professional business charts.
+- Useful empty states.
+- Skeleton loading states.
+- Clear error messages.
+- Consistent dialogs and forms.
+- Accessible dark and light modes.
+- Reduced-motion support.
+
+Preserve SATU's original palette. Use TGPU emerald and champagne-gold accents only where compatible with the approved SATU branding.
+
+Do not introduce unnecessary gradients, excessive decoration or oversized empty dashboard panels.
+
+7. Navigation and responsive layouts
+
+Implement intuitive navigation:
+
+- Home.
+- Nota.
+- Kira.
+- Reka.
+- Jual.
+
+Provide SATU AI through a clearly accessible assistant entry point.
+
+On tablets, use an adaptive navigation rail or sidebar where appropriate.
+
+Support:
+
+- Small Android phones.
+- Standard Android phones.
+- Honor Pad 10 portrait and landscape.
+- iPhone web layouts.
+- Desktop browsers.
+- Keyboard and mouse.
+- Touch and stylus interaction where relevant.
+
+Test widths of 320, 390, 430, 768, 1024 and 1440 pixels for web.
+
+Respect Android window insets, keyboard visibility, safe areas and system navigation.
+
+8. Multilingual support
+
+Implement complete Bahasa Melayu and English localization first.
+
+Prepare architecture for:
+
+- Arabic.
+- Mandarin.
+- Tamil.
+- Indonesian.
+
+Arabic must use genuine Noto Kufi Arabic font files, properly licensed and bundled locally.
+
+Use correct font weights, Arabic shaping, diacritics, line heights and RTL layouts.
+
+Do not substitute Latin fonts renamed as Arabic fonts.
+
+Translate all relevant UI components, including forms, validation, notifications, dialogs, reports and settings.
+
+Preserve the user's selected language across sessions.
+
+9. NOTA — Intelligent business organization
+
+Implement:
+
+- Business notes.
+- Customer notes.
+- Product ideas.
+- Daily task lists.
+- Checklists.
+- Order notes.
+- Categories and tags.
+- Search.
+- Pinned notes.
+- Reminders.
+- Archive.
+- Edit and delete.
+- Offline persistence.
+
+Provide optional AI assistance to summarize notes, extract action items and convert informal seller messages into structured draft orders.
+
+Never overwrite original notes automatically.
+
+10. KIRA — Business calculators
+
+Implement accurate deterministic calculators for:
+
+- Product costing.
+- Ingredient costing.
+- Packaging costs.
+- Delivery costs.
+- Selling prices.
+- Profit.
+- Gross margin.
+- Markup.
+- Discounts.
+- Break-even quantities.
+- Daily sales.
+- Monthly sales.
+- Expenses.
+- Outstanding customer balances.
+- Simple cash-flow summaries.
+
+Use decimal-safe monetary calculations.
+
+Distinguish gross profit, net profit, markup and margin correctly.
+
+AI must not be responsible for final arithmetic.
+
+Provide clear formulas, assumptions and calculation breakdowns.
+
+11. Invoice, quotation and receipt system
+
+Implement:
+
+- Professional quotations.
+- Ordinary invoices.
+- Receipts.
+- Draft and finalized documents.
+- Unique document references.
+- Customer details.
+- Business branding.
+- Item quantities.
+- Unit prices.
+- Discounts.
+- Delivery charges.
+- Payment status.
+- Outstanding balances.
+- PDF export.
+- Print support.
+- Native sharing.
+- WhatsApp sharing.
+- Document history.
+
+Support Malaysian Ringgit as the default currency.
+
+Preserve existing document history and numbering.
+
+Do not falsely label ordinary invoices as LHDN-validated e-Invoices.
+
+Research current Malaysian e-Invoice requirements using official HASiL sources. Prepare future integration architecture, but do not activate MyInvois submission without authorization and compliance validation.
+
+12. REKA — Creative business studio
+
+Develop a lightweight marketing design workspace.
+
+Include editable templates for:
+
+- Food menus.
+- Product catalogues.
+- Promotional posters.
+- Price lists.
+- Festive campaigns.
+- Product launches.
+- Instagram posts.
+- WhatsApp Status.
+- Facebook posts.
+- Business announcements.
+- Thank-you cards.
+
+Allow users to edit text, prices, colors, images and business information.
+
+Support PNG, JPEG and PDF export where appropriate.
+
+Provide deterministic offline templates that do not require paid AI.
+
+Prepare optional AWS-powered image generation behind a disabled feature flag.
+
+Never copy competitor artwork or use unauthorized logos.
+
+13. JUAL — Sales and customer workspace
+
+Implement:
+
+- Customer directory.
+- Product catalogue.
+- Product variants.
+- Order management.
+- Order status.
+- Quotations.
+- Sales history.
+- Customer purchase history.
+- Repeat-order reminders.
+- Basic stock tracking.
+- Low-stock indicators.
+- Customer communication drafts.
+- Exportable business records.
+
+Order statuses:
+
+- Draft.
+- Confirmed.
+- Preparing.
+- Ready.
+- Delivered.
+- Completed.
+- Cancelled.
+
+Use explicit user confirmation for status changes.
+
+Do not introduce complex warehouse management or duplicate NIAGA's enterprise functionality.
+
+14. WhatsApp-first selling
+
+Support:
+
+- Customer reply drafting.
+- Order confirmation messages.
+- Quotation sharing.
+- Invoice sharing.
+- Receipt sharing.
+- Catalogue sharing.
+- Payment reminders.
+- Pickup and delivery messages.
+- Customer follow-up drafts.
+
+Use native share sheets and approved WhatsApp deep links.
+
+Never automatically send messages without explicit user action.
+
+Do not scrape WhatsApp conversations, access contacts unnecessarily or implement unofficial automation.
+
+Do not activate paid WhatsApp Business API services.
+
+15. SATU AI — Core intelligence
+
+Create a contextual AI business assistant specialized in micro-entrepreneurship.
+
+Capabilities:
+
+- Customer reply suggestions.
+- Order extraction.
+- Product descriptions.
+- Marketing captions.
+- Business note summaries.
+- Sales summaries.
+- Costing explanations.
+- Quotation drafts.
+- Invoice drafts.
+- Business planning assistance.
+- Translation.
+- Customer follow-up suggestions.
+- Simple business education.
+
+The AI must never invent:
+
+- Prices.
+- Customer details.
+- Product availability.
+- Delivery dates.
+- Pickup locations.
+- Payment confirmations.
+- Business revenue.
+- Tax compliance status.
+
+Use structured output schemas and validate all generated records.
+
+Require explicit user approval before saving AI-generated business transactions or sharing messages.
+
+16. Malaysian dialect intelligence
+
+Recover and preserve the existing SATU AI pilot.
+
+Previous founder feedback indicated promising Northern Malay and Gulf Arabic responses, while Kelantanese Malay required further improvement.
+
+Develop a multilingual evaluation dataset covering:
+
+- Standard Bahasa Melayu.
+- Northern Malay.
+- Kelantanese Malay.
+- Terengganu Malay.
+- Johor Malay.
+- Malaysian English.
+- Malay-English code-switching.
+- Mandarin.
+- Tamil.
+- Standard Arabic.
+- Gulf Arabic.
+
+Use authentic, rights-cleared examples.
+
+Never claim native-speaker accuracy without independent evaluation.
+
+For customer replies, default to concise natural language, normally one or two sentences.
+
+Do not repeat the customer's question unnecessarily.
+
+Create at least 200 curated evaluation scenarios.
+
+17. AWS integration strategy
+
+TGPU has a previously confirmed AWS promotional credit balance of USD 5,120.
+
+This balance belongs to the wider TGPU ecosystem, not exclusively to SATU.
+
+The proposed SATU pilot allocation is USD 500, subject to founder approval.
+
+AWS must become the preferred cloud AI backend for SATU, while existing web hosting and authentication remain intact.
+
+Evaluate:
+
+- Amazon Bedrock.
+- Amazon Nova model family.
+- Eligible third-party Bedrock models.
+- AWS Lambda.
+- Amazon API Gateway.
+- Amazon S3.
+- Amazon Transcribe.
+- Amazon Textract.
+- Amazon CloudWatch.
+- AWS Budgets.
+- AWS IAM.
+
+Do not activate every service automatically.
+
+Select the minimum architecture required to deliver measurable customer value.
+
+18. Amazon Bedrock architecture
+
+Implement a provider-independent AI service layer with Amazon Bedrock as the preferred provider.
+
+Support:
+
+- Configurable model IDs.
+- Regional configuration.
+- Structured JSON responses.
+- Model routing.
+- Prompt versioning.
+- Request timeouts.
+- Retry limits.
+- Token limits.
+- Usage accounting.
+- Error handling.
+- Response validation.
+- Feature flags.
+- Graceful offline fallback.
+
+Benchmark suitable Amazon Nova and third-party models based on:
+
+- Malay language quality.
+- Dialect accuracy.
+- Structured extraction.
+- Multimodal capabilities.
+- Latency.
+- Input and output token cost.
+- Regional availability.
+- Data-processing terms.
+- AWS credit eligibility.
+
+Do not assume a particular model is available or covered by credits.
+
+Verify account access and current AWS documentation.
+
+Do not silently fall back to a paid external AI API.
+
+19. Secure AWS backend
+
+Prepare an isolated serverless backend:
+
+SATU application → authenticated API gateway → AWS Lambda → Amazon Bedrock.
+
+Preserve existing Supabase identity and membership architecture.
+
+Verify authentication tokens server-side before processing AI requests.
+
+Implement:
+
+- Least-privilege IAM.
+- Short-lived credentials.
+- Server-side authorization.
+- Per-user quotas.
+- Per-device abuse controls.
+- Request size limits.
+- Model allowlists.
+- Rate limiting.
+- Idempotency where applicable.
+- CORS restrictions.
+- Safe logging.
+- Sensitive-data redaction.
+- Global AI disable switch.
+
+Never expose AWS credentials, service-role keys or model API keys in Android source, JavaScript bundles, GitHub commits or screenshots.
+
+Prepare infrastructure-as-code templates with deployment disabled by default.
+
+20. AWS financial safeguards
+
+Before any live AWS invocation:
+
+- Verify current available credit balance.
+- Verify credit expiry.
+- Verify eligible services and models.
+- Verify the AWS account and region.
+- Check whether third-party model activation involves subscription or license acceptance.
+- Estimate per-request and monthly costs.
+- Prepare budget alerts.
+- Implement application-level usage limits.
+- Implement automatic AI suspension when the approved allowance is exhausted.
+- Document services not covered by credits.
+- Verify emergency shutdown procedures.
+
+Use a conservative estimated-cost reservation before each AI request.
+
+Do not treat AWS Budgets alerts as a guaranteed hard spending cap.
+
+Evaluate available account-level Bedrock spending controls without disrupting other TGPU products.
+
+Do not create an AWS Organization, modify account-wide policies, accept new paid terms or activate billable services without founder approval.
+
+No out-of-pocket spending.
+
+21. Voice-to-business workflow
+
+Prepare optional voice input for:
+
+- Business notes.
+- Customer orders.
+- Product ideas.
+- Expense recording.
+- Sales recording.
+- Marketing content.
+
+Evaluate Amazon Transcribe against actual supported languages and dialects.
+
+Example:
+
+“Customer nak 30 kotak brownies hari Sabtu. Modal RM8 sekotak, jual RM15.”
+
+Expected structured draft:
+
+- Product: Brownies.
+- Quantity: 30.
+- Unit cost: RM8.
+- Unit selling price: RM15.
+- Revenue: RM450.
+- Direct cost: RM240.
+- Gross profit before other expenses: RM210.
+- Delivery date: Requires confirmation of the intended Saturday.
+
+Use deterministic calculations.
+
+Request microphone permission only when the user activates voice recording.
+
+Never continuously record audio.
+
+22. Receipt and document intelligence
+
+Prepare optional document extraction using eligible AWS services or validated local processing.
+
+Support:
+
+- Receipt photos.
+- Supplier invoices.
+- Product price lists.
+- Business documents.
+- Expense records.
+
+Extract structured draft fields with confidence indicators and source references.
+
+Allow manual correction before saving.
+
+Do not claim unsupported document types or language accuracy.
+
+Do not upload confidential customer documents without clear consent.
+
+Keep uploaded documents private and apply retention and deletion controls.
+
+23. Offline-first data architecture
+
+The application must remain useful when:
+
+- Internet access is unavailable.
+- AWS is unavailable.
+- AI quota is exhausted.
+- Authentication services are temporarily unavailable.
+
+For Android, use Room or another validated local persistence layer.
+
+Use DataStore for preferences.
+
+For web, preserve existing storage compatibility and evaluate IndexedDB where appropriate.
+
+Implement:
+
+- Transactional writes.
+- Database migrations.
+- Unique record IDs.
+- Data validation.
+- Backup and restore.
+- Versioned export formats.
+- Duplicate detection.
+- Recovery from interrupted operations.
+- Conflict handling for optional future synchronization.
+
+Never silently delete existing records during an update.
+
+24. Authentication and account isolation
+
+Inspect existing Supabase authentication before making changes.
+
+Preserve existing users and memberships.
+
+TGPU's preferred sign-in direction is Google Sign-In. Implement it using the existing authorized authentication infrastructure where compatible.
+
+Do not silently remove existing email/password accounts or recovery capabilities.
+
+Do not create a new Firebase or Supabase project unnecessarily.
+
+Maintain separate SATU membership authorization.
+
+Founder super-admin: moesaffin@gmail.com only, enforced server-side through verified identity and roles.
+
+Business-facing account: mamduh@tgpu.my.
+
+Never rely solely on a client-side email comparison for administrative privileges.
+
+No anonymous access to protected cloud business data.
+
+Local offline-only business use may be available without creating an anonymous backend account.
+
+25. Privacy and cybersecurity
+
+Implement security aligned with OWASP application security principles.
+
+Cover:
+
+- Authentication.
+- Authorization.
+- Row-level security.
+- Tenant isolation.
+- Secure token handling.
+- Input validation.
+- SQL injection prevention.
+- XSS prevention.
+- CSRF protection where applicable.
+- API abuse prevention.
+- Secure file handling.
+- Dependency security.
+- Prompt injection resistance.
+- Data export.
+- Account deletion.
+- Backup security.
+
+Review the existing satu-account-email function for abuse, enumeration, rate limiting and cross-product effects.
+
+Never delete shared TGPU authentication identities when a user only requests deletion of SATU-specific data.
+
+Prepare accurate Malaysian PDPA-oriented privacy disclosures without claiming legal certification.
+
+26. Business analytics dashboard
+
+Develop useful, data-driven analytics:
+
+- Today's sales.
+- Weekly sales.
+- Monthly sales.
+- Recorded expenses.
+- Gross profit estimates.
+- Outstanding payments.
+- Best-selling products.
+- Repeat customers.
+- Order completion.
+- Sales trends.
+- Product profitability.
+
+All figures must come from actual local or authorized business records.
+
+Do not populate real user dashboards with fabricated revenue.
+
+Demo records must be clearly labeled and isolated.
+
+Use privacy-preserving product analytics only with appropriate consent.
+
+Evaluate existing TGPU PostHog startup entitlements without introducing unnecessary tracking or charges.
+
+27. Founder administration
+
+Prepare a secure founder administration workspace for:
+
+- Application health.
+- AI availability.
+- Model configuration.
+- AI usage.
+- Estimated infrastructure costs.
+- Feature flags.
+- Error reports.
+- Membership management.
+- Security events.
+- Aggregate adoption metrics.
+
+Do not expose individual customer business records by default.
+
+Administrative access must be enforced server-side.
+
+No impersonation or unrestricted customer-data browsing.
+
+Provide an emergency switch to disable cloud AI without disabling core SATU functionality.
+
+28. SATU Kids — Separate future module
+
+Prepare a separate, disabled-by-default financial literacy module.
+
+Potential features:
+
+- Virtual pocket-money tracker.
+- Savings goals.
+- Child-friendly calculator.
+- Simple business games.
+- Financial literacy activities.
+
+Do not delay the core SATU Business release for SATU Kids.
+
+Keep children's information isolated from adult business records.
+
+No real banking, wallet, payments, advertising, behavioral tracking, open AI chat or unrestricted sharing.
+
+Require guardian-controlled access and verified privacy protections before enabling child profiles.
+
+Do not distribute this module to children before separate safety acceptance.
+
+29. Freemium architecture
+
+Prepare configurable Free and Pro feature entitlements.
+
+Proposed commercial model:
+
+SATU Free:
+
+- Notes.
+- Calculators.
+- Basic invoices and receipts.
+- Offline records.
+- Basic templates.
+- WhatsApp sharing.
+- Limited AI allowance.
+
+SATU Pro:
+
+- Expanded AI allowance.
+- Advanced templates.
+- Advanced analytics.
+- Optional cloud backup.
+- Enhanced customer tools.
+
+RM9.90/month is a research hypothesis, not approved pricing.
+
+Do not implement active billing, paid subscriptions, Stripe checkout or Google Play purchases until commercial approval and platform compliance review.
+
+No forced paywalls during private testing.
+
+30. Native Android development
+
+Create a genuine native Android application using:
+
+- Kotlin.
+- Jetpack Compose.
+- Material 3.
+- Room.
+- DataStore.
+- Coroutines.
+- ViewModel.
+- Repository architecture.
+- Dependency injection where justified.
+
+Verify the latest supported Android toolchain and Google Play requirements.
+
+Recover any existing SATU Android package identity before selecting a new one.
+
+Do not invent a replacement package ID if an existing application already exists.
+
+Use minSdk 24 where compatible with security and dependencies.
+
+Preserve the web application in its existing repository structure.
+
+Keep native and web build pipelines independent.
+
+31. Android logo and launcher assets
+
+Use the actual approved SATU logo.
+
+Implement:
+
+- Adaptive launcher icon.
+- Round launcher icon.
+- Legacy density-specific icons.
+- Monochrome themed icon.
+- Android splash screen.
+- In-app branding.
+- Play Store icon.
+- Feature graphic.
+
+Verify the actual installed Android launcher icon, not merely the image inside the app.
+
+Provide screenshots of the launcher, splash screen and home screen.
+
+Never substitute unrelated artwork or a generic AI icon.
+
+32. Web and PWA continuity
+
+Preserve https://satu.tgpu.my.
+
+Audit:
+
+- Current Cloudflare deployment.
+- Actual deployed source revision.
+- Manifest.
+- Service worker.
+- Offline cache.
+- Installation behavior.
+- Browser storage.
+- Mobile responsiveness.
+- Account routes.
+- SEO metadata.
+- Open Graph metadata.
+- Robots configuration.
+- Sitemap.
+- Canonical URLs.
+
+Investigate the historical Azure deployment verification failure.
+
+Do not reactivate obsolete Azure deployment workflows or migrate production without approval.
+
+Pin dependencies through reproducible lockfiles and maintain security updates.
+
+Any new Cloudflare deployment must use the corporate account mamduh@tgpu.my, subject to approval.
+
+33. Accessibility and performance
+
+Target:
+
+- Accessible contrast.
+- Screen-reader labels.
+- Logical focus order.
+- Keyboard navigation.
+- Appropriate touch targets.
+- Text scaling.
+- Reduced-motion support.
+- Responsive tablet layouts.
+- Efficient startup.
+- Fast offline calculations.
+- Optimized images.
+- Minimal unnecessary network requests.
+
+Avoid excessive memory consumption.
+
+Test on lower-performance Android hardware as well as Honor Pad 10.
+
+34. Testing and acceptance
+
+Implement genuine automated tests covering at least:
+
+1. Monetary calculation precision.
+2. Profit and margin calculations.
+3. Invoice totals.
+4. Discount calculations.
+5. Receipt generation.
+6. Quotation conversion.
+7. Unique document numbering.
+8. Note persistence.
+9. Customer persistence.
+10. Order creation.
+11. Order status transitions.
+12. Inventory consistency.
+13. Backup export.
+14. Backup restore.
+15. Database migrations.
+16. Duplicate prevention.
+17. Offline startup.
+18. Offline record editing.
+19. Authentication failure handling.
+20. Membership isolation.
+21. Unauthorized API rejection.
+22. Founder admin authorization.
+23. AI structured-output validation.
+24. AI hallucination handling.
+25. Prompt injection resistance.
+26. Rate limiting.
+27. AI quota exhaustion.
+28. AWS unavailable fallback.
+29. Language persistence.
+30. Arabic RTL rendering.
+31. PDF export.
+32. Android sharing.
+33. Account deletion isolation.
+34. Sensitive-data redaction.
+35. Existing data preservation during updates.
+
+Run actual unit, integration and available instrumentation tests.
+
+Never report a NO-SOURCE test task as successful regression testing.
+
+Distinguish tests passed, tests failed, tests skipped and tests not executed.
+
+35. AWS AI evaluation
+
+Prepare a benchmark report for at least 200 curated business scenarios.
+
+Measure:
+
+- Correct order extraction.
+- Language quality.
+- Dialect appropriateness.
+- Hallucination frequency.
+- Structured-output validity.
+- Calculation consistency.
+- Response latency.
+- Estimated cost per request.
+- Estimated cost per active user.
+
+Run offline fixtures first.
+
+Run live AWS benchmarks only after account access, credit eligibility, model terms and spending authorization are verified.
+
+Never fabricate benchmark results.
+
+36. GitHub CI/CD
+
+Implement reproducible pipelines for:
+
+- Web dependency installation.
+- Web build.
+- Web tests.
+- Android compilation.
+- Android unit tests.
+- Android lint.
+- Debug APK generation.
+- Release build preparation.
+- Dependency scanning.
+- Secret scanning.
+- Artifact checksums.
+
+Use pinned dependencies and appropriate least-privilege workflow permissions.
+
+Preserve existing deployment protections.
+
+Do not enable automatic production deployment.
+
+Verify the exact commit associated with every generated artifact.
+
+37. Android signing and continuity
+
+Investigate existing signing credentials before generating new keys.
+
+If an existing SATU signer is present:
+
+- Recover it securely.
+- Verify its SHA-1 and SHA-256 certificate fingerprints.
+- Preserve upgrade compatibility.
+- Use authorized encrypted secret storage.
+- Restore signing material only inside the secure build environment.
+
+Never commit keystores or credentials.
+
+Never reuse another TGPU application's signing key.
+
+Never sign a production release with a debug key.
+
+If SATU has no existing Android release identity, document first-release eligibility and propose a dedicated signing strategy for founder approval.
+
+Do not generate replacement production signing keys without approval.
+
+Verify final APK signatures using appropriate Android signing tools.
+
+38. Google Play readiness
+
+Canonical Google Play account: moesaffin@gmail.com.
+
+Prepare:
+
+- Application name.
+- Short description.
+- Full description.
+- Appropriate business/productivity category.
+- Store icon.
+- Feature graphic.
+- Phone screenshots.
+- Tablet screenshots.
+- Privacy policy draft.
+- Data Safety assessment.
+- Content rating preparation.
+- Account deletion information.
+- Testing instructions.
+
+Prepare a release AAB only after the signing identity and build requirements are verified.
+
+Do not upload to a new Play listing, invite testers or publish publicly without the applicable approval.
+
+39. Market validation and launch readiness
+
+Prepare a private pilot targeting Malaysian micro-entrepreneurs.
+
+Proposed milestones:
+
+- First 30 qualified pilot sellers.
+- Expansion to 100 pilot sellers after acceptance.
+- Measure first invoice creation.
+- Measure first completed order.
+- Measure repeat weekly usage.
+- Measure four-week retention.
+- Measure AI usage and operating cost.
+- Measure willingness to pay.
+- Collect usability feedback.
+
+Prepare research questionnaires and pilot onboarding materials.
+
+Do not fabricate testimonials, users, sales or traction.
+
+Do not send outreach messages or activate paid advertising without approval.
+
+40. Engineering execution sequence
+
+Phase A — Recover and audit original SATU source, assets and existing functionality.
+
+Phase B — Implement the premium design system and complete offline business modules.
+
+Phase C — Implement native Android architecture while preserving the web application.
+
+Phase D — Prepare secure AWS Bedrock integration, local fixtures and cost safeguards.
+
+Phase E — Complete multilingual support and AI evaluation datasets.
+
+Phase F — Execute automated testing, security checks and artifact generation.
+
+Phase G — Prepare private pilot materials and independent release acceptance.
+
+Prioritize completing functional core business tools before optional AI image generation, SATU Kids or paid subscriptions.
+
+Do not stop all development merely because AWS credentials or signing secrets are unavailable. Complete everything that can be safely implemented and tested independently.
+
+41. Mandatory deliverables
+
+Deliver actual implementation artifacts, not screenshots alone:
+
+1. Complete source code.
+2. Private GitHub development branch.
+3. Exact commit SHA.
+4. Working web development build.
+5. Native Android source.
+6. Debug APK where signing continuity permits.
+7. Release AAB or documented signing blocker.
+8. SHA-256 artifact checksums.
+9. Signing certificate fingerprints.
+10. Original logo asset manifest.
+11. Launcher and splash screenshots.
+12. Phone and tablet screenshots.
+13. Automated test reports.
+14. Feature parity matrix.
+15. Database schema and migration documentation.
+16. AWS architecture diagram.
+17. Infrastructure-as-code templates.
+18. AWS IAM policy proposal.
+19. AWS cost and credit eligibility assessment.
+20. AI benchmark dataset and actual results.
+21. Competitor research matrix.
+22. Privacy and security assessment.
+23. Google Play assets and listing draft.
+24. Known limitations and unresolved blockers.
+25. Rollback and recovery instructions.
+
+42. Mandatory HANDOVER.md
+
+Create HANDOVER.md in the project root.
+
+Include:
+
+- Project identity.
+- Repository and branch.
+- Exact commit.
+- Application version.
+- Package ID.
+- Build environment.
+- Original assets.
+- Implemented features.
+- Existing features preserved.
+- Database and authentication architecture.
+- AWS integration status.
+- Actual AWS usage and estimated costs.
+- Required secret names without secret values.
+- Build commands.
+- Test commands.
+- Actual test results.
+- Artifact filenames.
+- Artifact sizes.
+- SHA-256 checksums.
+- Signing fingerprints.
+- Runtime verification results.
+- Known issues.
+- Security findings.
+- Remaining approvals.
+- Independent acceptance instructions for Dot.
+
+Clearly distinguish implemented, tested, deployed and proposed functionality.
+
+43. Final coordination and release authority
+
+Gemini is responsible for development and local engineering validation.
+
+ChatGPT is responsible for product alignment, strategic review and independent technical audit.
+
+Dot is responsible for independent acceptance, authorized credential recovery, release verification, approved deployment and synchronization of Notion and Google Drive records.
+
+Do not claim that Dot has completed work unless verified evidence exists.
+
+Update the existing project records if authorized connectors are available. Otherwise provide a complete handover for synchronization.
+
+Do not interfere with TEMAN Haramain's existing release work or other TGPU applications.
+
+FINAL EXECUTION COMMAND
+
+Begin immediately.
+
+Recover SATU's original identity and deliver a genuinely functional, premium, offline-first business application with AWS-ready AI capabilities.
+
+No generic mockup.
+
+No fake transactions.
+
+No fabricated test results.
+
+No exposed credentials.
+
+No unnecessary new infrastructure.
+
+No destructive changes.
+
+No unauthorized deployment.
+
+No out-of-pocket spending.
+
+Preserve the first application that started the TGPU journey and prepare it for its next chapter.
+
+SATU 2.0 — Nota. Kira. Reka. Jual. AI. Semua dalam SATU.
