@@ -28,7 +28,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debugConfig")
+            // Release remains unsigned until a separately authorized upload key is configured.
+            // Never reuse the founder debug signing identity for a Play release.
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

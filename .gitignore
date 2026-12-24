@@ -1,0 +1,12 @@
+# Android build output and private signing material (never commit credentials).
+.gradle/
+.kotlin/
+local.properties
+**/build/
+.build-outputs/
+*.keystore
+*.jks
+*.p12
+*.keystore.base64
+debug.keystore.base64
+signing.properties

@@ -39,6 +39,7 @@ fun SatuCalcScreen(
     var expDesc by remember { mutableStateOf("") }
     var expAmount by remember { mutableStateOf("") }
     val totalExpenses = remember(expenses) { expenses.sumOf { it.amount } }
+    val parsedExpense = MoneyMath.positiveAmount(expAmount)
 
     LazyColumn(
         modifier = modifier.fillMaxSize().background(cs.background),
@@ -87,8 +88,8 @@ fun SatuCalcScreen(
                     if (b.breakEvenUnits > 0) StatusPill("${SatuStrings.get("calc_bep", language)}: ${b.breakEvenUnits}")
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    SatuPrimaryButton(SatuStrings.get("calc_create_inv", language), icon = Icons.Default.Receipt, onClick = { onCreateDoc(DocumentType.INVOICE) }, modifier = Modifier.weight(1f).testTag("calc_create_invoice_button"))
-                    SatuSecondaryButton(SatuStrings.get("calc_create_qtn", language), containerColor = cs.surface, contentColor = cs.primary, onClick = { onCreateDoc(DocumentType.QUOTATION) }, modifier = Modifier.weight(1f).testTag("calc_create_qtn_button"))
+                    SatuPrimaryButton(SatuStrings.get("calc_create_inv", language), icon = Icons.Default.Receipt, onClick = { onCreateDoc(DocumentType.INVOICE) }, enabled = b.isValid && b.quantity >= java.math.BigDecimal.ONE, modifier = Modifier.weight(1f).testTag("calc_create_invoice_button"))
+                    SatuSecondaryButton(SatuStrings.get("calc_create_qtn", language), containerColor = cs.surface, contentColor = cs.primary, onClick = { onCreateDoc(DocumentType.QUOTATION) }, enabled = b.isValid && b.quantity >= java.math.BigDecimal.ONE, modifier = Modifier.weight(1f).testTag("calc_create_qtn_button"))
                 }
             }
         }
@@ -115,13 +116,16 @@ fun SatuCalcScreen(
                     SatuField("RM", expAmount, { expAmount = it }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(0.8f))
                 }
                 SatuField(SatuStrings.get("calc_expense_desc", language), expDesc, { expDesc = it })
+                if (expAmount.isNotBlank() && parsedExpense == null) {
+                    SatuText(SatuStrings.get("entry_invalid_values", language), style = MaterialTheme.typography.bodySmall.copy(color = cs.error))
+                }
                 SatuPrimaryButton(
                     text = SatuStrings.get("calc_expense_add", language),
                     icon = Icons.Default.Add,
+                    enabled = parsedExpense != null,
                     onClick = {
-                        val amt = MoneyMath.toDouble(MoneyMath.bd(expAmount))
-                        if (amt > 0.0) {
-                            onAddExpense(expCategory, expDesc, amt)
+                        parsedExpense?.let {
+                            onAddExpense(expCategory, expDesc, MoneyMath.toDouble(it))
                             expDesc = ""; expAmount = ""
                         }
                     },

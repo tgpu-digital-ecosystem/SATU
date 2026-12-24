@@ -2,6 +2,7 @@ package com.example.data
 
 import kotlinx.serialization.Serializable
 import java.math.BigDecimal
+import java.util.Locale
 
 @Serializable
 data class ExtractedOrderDraft(
@@ -68,7 +69,12 @@ object AiSafetyGuard {
         return (usage.estimatedSpendUsd + estimatedUsd) <= usage.pilotCapUsd
     }
 
-    fun validateOrderDraft(draft: ExtractedOrderDraft): ExtractedOrderDraft {
+    fun canSaveDraft(draft: ExtractedOrderDraft): Boolean =
+        draft.quantity?.let { it in 1..100_000 } == true &&
+            draft.unitPriceRm?.let { it.isFinite() && it >= 0.0 } == true &&
+            draft.product.isNotBlank()
+
+    fun validateOrderDraft(draft: ExtractedOrderDraft, lang: AppLanguage = AppLanguage.EN): ExtractedOrderDraft {
         val safeQty = draft.quantity?.takeIf { it in 1..100_000 }
         val safeCost = draft.unitCostRm?.takeIf { it.isFinite() && it >= 0.0 }
         val safePrice = draft.unitPriceRm?.takeIf { it.isFinite() && it >= 0.0 }
@@ -84,10 +90,11 @@ object AiSafetyGuard {
         } else null
 
         val confirm = draft.needsConfirmation.toMutableList()
-        if (safePrice == null) confirm.add("Unit selling price not specified — confirm before saving.")
-        if (safeQty == null) confirm.add("Quantity not specified — confirm before saving.")
-        if (draft.deliveryDateNote.isNotBlank() && !confirm.any { it.contains("date", true) || it.contains("tarikh", true) || it.contains("تاريخ") }) {
-            confirm.add("Delivery date '${draft.deliveryDateNote}' requires explicit confirmation.")
+        if (safePrice == null || safeQty == null || draft.product.isBlank()) {
+            confirm.add(SatuStrings.get("ai_missing_draft", lang))
+        }
+        if (draft.deliveryDateNote.isNotBlank() && draft.needsConfirmation.isEmpty()) {
+            confirm.add(SatuStrings.get("ai_confirm_date_generic", lang))
         }
 
         return draft.copy(
@@ -145,12 +152,13 @@ class OfflineLocalAiAssistant : SatuAiProvider {
                 warnings = listOf("PROMPT_INJECTION_GUARD_TRIGGERED")
             )
         }
+        val safeText = AiSafetyGuard.redactSensitiveData(trimmed)
         return when (task) {
-            "order_extract" -> extractOrder(trimmed, language)
-            "reply_draft" -> draftReply(trimmed, language, businessName)
-            "note_summary" -> summarizeNote(trimmed, language)
-            "caption" -> draftCaption(trimmed, language, businessName)
-            else -> extractOrder(trimmed, language)
+            "order_extract" -> extractOrder(safeText, language)
+            "reply_draft" -> draftReply(safeText, language, businessName)
+            "note_summary" -> summarizeNote(safeText, language)
+            "caption" -> draftCaption(safeText, language, businessName)
+            else -> extractOrder(safeText, language)
         }
     }
 
@@ -172,32 +180,50 @@ class OfflineLocalAiAssistant : SatuAiProvider {
 
     private fun extractOrder(text: String, lang: AppLanguage): SatuAiResponse {
         val dialect = detectDialect(text)
-        val qtyMatch = Regex("(\\d+)\\s*(?:kotak|biji|pek|box|boxes|pcs|unit|bekas|botol|set|keping|bungkus|batang|balang|علبة|بوكس|عبوات|盒|罐|பெட்டி|பாக்கெட்)?", RegexOption.IGNORE_CASE).find(text)
-        val costMatch = Regex("(?:modal|cost|kos|biaya|التكلفة|الكلفة|成本|செலவு)\\s*(?:rm)?\\s*(\\d+(?:\\.\\d{1,2})?)", RegexOption.IGNORE_CASE).find(text)
-        val priceMatch = Regex("(?:jual|harga|price|sell|سعر البيع|البيع|售价|卖|விலை|விற்பனை)\\s*(?:rm)?\\s*(\\d+(?:\\.\\d{1,2})?)", RegexOption.IGNORE_CASE).find(text)
-        val dayMatch = Regex("(isnin|selasa|rabu|khamis|jumaat|sabtu|ahad|monday|tuesday|wednesday|thursday|friday|saturday|sunday|esok|tomorrow|besok|السبت|الأحد|غداً|باجر|星期六|星期日|明天|சனிக்கிழமை|நாளை)", RegexOption.IGNORE_CASE).find(text)
-
-        val productMatch = Regex("(?:kotak|biji|pek|box|boxes|pcs|unit|bekas|botol|set|keping|bungkus|batang|balang|of)\\s+([A-Za-z][A-Za-z\\s]{1,28}?)(?=\\s+(?:hari|this|isnin|selasa|rabu|khamis|jumaat|sabtu|ahad|modal|cost|kos|jual|price|for|on|\\.|,|$))", RegexOption.IGNORE_CASE).find(text)
-        val rawProduct = productMatch?.groupValues?.get(1)?.trim()
-            ?: text.split(Regex("\\s+")).take(4).joinToString(" ").take(30).trim()
+        // Only an explicit quantity+unit is accepted; never confuse an earlier price,
+        // phone number, or day with the order quantity. Support common native digit scripts.
+        val normalized = text.map { ch ->
+            when (ch) {
+                '٫' -> '.'
+                '٬' -> ','
+                else -> ch.digitToIntOrNull()?.digitToChar() ?: ch
+            }
+        }.joinToString("")
+        val qtyMatch = Regex("(?<![0-9.,])([0-9]+)\\s*(?:(?:kotak|biji|pek|boxes|box|pcs|units|unit|bekas|botol|set|keping|bungkus|batang|balang)(?![A-Za-z])|علبة|بوكس|عبوات|盒|罐|பெட்டி|பாக்கெட்)", RegexOption.IGNORE_CASE).find(normalized)
+        val number = "([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.([0-9]{1,2}))?(?![0-9]|[.,][0-9])"
+        val costMatch = Regex("(?:modal|cost|kos|biaya|التكلفة|الكلفة|成本|செலவு)\\s*(?:rm)?\\s*$number", RegexOption.IGNORE_CASE).find(normalized)
+        val priceMatch = Regex("(?:jual|harga|price|sell|سعر البيع|البيع|售价|卖|விலை|விற்பனை)\\s*(?:rm)?\\s*$number", RegexOption.IGNORE_CASE).find(normalized)
+        fun parsedPrice(match: MatchResult?): Double? {
+            if (match == null) return null
+            val whole = match.groupValues[1]
+            val decimals = match.groupValues[2]
+            return MoneyMath.parseAmount(if (decimals.isEmpty()) whole else "$whole.$decimals")?.toDouble()
+        }
+        val dayPattern = "(isnin|selasa|rabu|khamis|jumaat|sabtu|ahad|monday|tuesday|wednesday|thursday|friday|saturday|sunday|esok|tomorrow|besok|السبت|الأحد|غداً|باجر|星期六|星期日|明天|சனிக்கிழமை|நாளை)"
+        val dayMatch = Regex(dayPattern, RegexOption.IGNORE_CASE).find(text)
+        val trailing = qtyMatch?.let { normalized.substring(it.range.last + 1).trimStart() }.orEmpty()
+        val stop = Regex("[,.;!?،。；！？\\n]|(?:\\s+(?:hari|this|modal|cost|kos|jual|price|for|on|يوم|التكلفة|البيع|செலவு|விலை))|$dayPattern", RegexOption.IGNORE_CASE).find(trailing)
+        val rawProduct = trailing.substring(0, stop?.range?.first ?: trailing.length)
+            .trim().take(50).takeIf { it.any(Char::isLetter) && !it.contains("[REDACTED_") }.orEmpty()
 
         val draft = AiSafetyGuard.validateOrderDraft(
             ExtractedOrderDraft(
                 product = rawProduct.replaceFirstChar { it.uppercase() },
                 quantity = qtyMatch?.groupValues?.get(1)?.toIntOrNull(),
-                unitCostRm = costMatch?.groupValues?.get(1)?.toDoubleOrNull(),
-                unitPriceRm = priceMatch?.groupValues?.get(1)?.toDoubleOrNull(),
+                unitCostRm = parsedPrice(costMatch),
+                unitPriceRm = parsedPrice(priceMatch),
                 deliveryDateNote = dayMatch?.value.orEmpty(),
                 detectedDialect = dialect,
                 needsConfirmation = buildList {
                     if (dayMatch != null) add(confirmDateWarning(dayMatch.value, lang))
                     add(confirmCustomerWarning(lang))
                 }
-            )
+            ),
+            lang
         )
 
         val LRI = "\u2066"; val PDI = "\u2069"
-        fun rm(v: Double) = "${LRI}RM ${"%.2f".format(v)}${PDI}"
+        fun rm(v: Double) = "${LRI}RM ${String.format(Locale.ROOT, "%.2f", v)}${PDI}"
 
         val summary = buildString {
             append(

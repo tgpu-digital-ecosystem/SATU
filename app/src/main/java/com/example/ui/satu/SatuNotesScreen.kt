@@ -138,7 +138,8 @@ private fun NoteEditorCard(
     onAiAnalyze: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
-    var amountText by remember(note.id) { mutableStateOf(if (note.amount > 0) note.amount.toString() else "") }
+    var amountText by remember(note.id, note.amount) { mutableStateOf(MoneyMath.bd(note.amount).toPlainString()) }
+    val noteAmount = MoneyMath.nonNegativeAmount(amountText)
     var tagInput by remember(note.id) { mutableStateOf("") }
     var checkInput by remember(note.id) { mutableStateOf("") }
     var expanded by remember(note.id) { mutableStateOf(false) }
@@ -168,8 +169,19 @@ private fun NoteEditorCard(
         SatuField(SatuStrings.get("notes_detail_field", language), note.detail, { v -> onUpdate { it.copy(detail = v) } }, singleLine = false)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            SatuField("RM", amountText, { v -> amountText = v; onUpdate { it.copy(amount = MoneyMath.toDouble(MoneyMath.bd(v))) } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
+            SatuField("RM", amountText, { amountText = it }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
             SatuField(SatuStrings.get("notes_reminder_field", language), note.reminderLabel, { v -> onUpdate { it.copy(reminderLabel = v) } }, modifier = Modifier.weight(1f))
+        }
+
+        if (noteAmount == null) {
+            SatuText(SatuStrings.get("entry_invalid_values", language), style = MaterialTheme.typography.bodySmall.copy(color = cs.error))
+        }
+        if (noteAmount != null && noteAmount != MoneyMath.bd(note.amount)) {
+            SatuPrimaryButton(
+                text = SatuStrings.get("action_save", language),
+                enabled = true,
+                onClick = { onUpdate { it.copy(amount = MoneyMath.toDouble(noteAmount)) } }
+            )
         }
 
         if (expanded) {

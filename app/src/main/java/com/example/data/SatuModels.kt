@@ -252,8 +252,8 @@ data class QuickCoachResult(
     fun caution(lang: AppLanguage): String = SatuStrings.get(cautionKey, lang)
 }
 
-fun evaluateQuickCoach(cost: Double, price: Double, quantity: Double, extra: Double): QuickCoachResult {
-    val nums = listOf(cost, price, quantity, extra)
+fun evaluateQuickCoach(cost: Double, price: Double, quantity: Double, extra: Double, discount: Double = 0.0): QuickCoachResult {
+    val nums = listOf(cost, price, quantity, extra, discount)
     if (nums.any { !it.isFinite() || it < 0.0 } || quantity <= 0.0) {
         return QuickCoachResult(
             status = CoachStatus.REVIEW,
@@ -270,11 +270,12 @@ fun evaluateQuickCoach(cost: Double, price: Double, quantity: Double, extra: Dou
         deliveryPerOrder = MoneyMath.bd(0.0),
         extraFixedCost = MoneyMath.bd(extra),
         sellingPricePerUnit = MoneyMath.bd(price),
-        quantity = MoneyMath.bd(quantity)
+        quantity = MoneyMath.bd(quantity),
+        discountAmount = MoneyMath.bd(discount)
     )
     val extraPerUnit = if (quantity > 0) extra / quantity else 0.0
     val breakEvenPerUnit = cost + extraPerUnit
-    val afterCostPerUnit = price - breakEvenPerUnit
+    val afterCostPerUnit = calc.netProfitEstimate.toDouble() / quantity
     val total = calc.netProfitEstimate.toDouble()
     val status = when {
         kotlin.math.abs(total) < 0.005 -> CoachStatus.BREAK_EVEN

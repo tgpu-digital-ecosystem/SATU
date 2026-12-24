@@ -282,10 +282,12 @@ fun SatuSecondaryButton(
     icon: ImageVector? = null,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
-    border: BorderStroke? = null
+    border: BorderStroke? = null,
+    enabled: Boolean = true
 ) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         shape = RoundedCornerShape(14.dp),
         border = border,
         colors = ButtonDefaults.buttonColors(containerColor = containerColor, contentColor = contentColor),

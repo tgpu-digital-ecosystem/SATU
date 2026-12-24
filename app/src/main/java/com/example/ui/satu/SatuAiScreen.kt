@@ -20,6 +20,7 @@ import com.example.data.*
 import com.example.ui.components.*
 import com.example.ui.theme.*
 import com.example.util.DocumentExporter
+import com.example.util.Formatters
 
 private val AI_TASK_KEYS = listOf(
     "order_extract" to "ai_task_extract",
@@ -50,10 +51,11 @@ fun SatuAiScreen(
         AlertDialog(
             onDismissRequest = { confirmSaveDraft = null },
             title = { SatuText(SatuStrings.get("ai_confirm_draft_title", language)) },
-            text = { SatuText("${SatuStrings.get("docs_item", language)}: ${draft.product}\n${SatuStrings.get("docs_qty", language)}: ${draft.quantity ?: 1}") },
+            text = { SatuText("${SatuStrings.get("docs_item", language)}: ${draft.product}\n${SatuStrings.get("docs_qty", language)}: ${draft.quantity ?: "—"}\n${SatuStrings.get("docs_price", language)}: ${draft.unitPriceRm?.let { Formatters.money(it) } ?: "—"}") },
             confirmButton = {
                 TextButton(
                     onClick = { onSaveDraftOrder(draft); confirmSaveDraft = null },
+                    enabled = AiSafetyGuard.canSaveDraft(draft),
                     modifier = Modifier.testTag("ai_confirm_save_draft")
                 ) { SatuText(SatuStrings.get("action_save", language)) }
             },
@@ -156,6 +158,7 @@ fun SatuAiScreen(
                                 text = SatuStrings.get("ai_save_draft", language),
                                 icon = Icons.Default.AddShoppingCart,
                                 onClick = { confirmSaveDraft = draft },
+                                enabled = AiSafetyGuard.canSaveDraft(draft),
                                 modifier = Modifier.weight(1f).testTag("ai_save_draft_button")
                             )
                         }

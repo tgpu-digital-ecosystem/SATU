@@ -1,5 +1,6 @@
 package com.example.ui.satu
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -102,8 +103,14 @@ fun SatuDocsScreen(
                 onDelete = { onDeleteInvoice(doc.id) },
                 onShareText = { DocumentExporter.shareText(context, doc.displayCode(), DocumentExporter.buildShareText(doc, profile, language)) },
                 onShareWhatsApp = { DocumentExporter.shareViaWhatsApp(context, DocumentExporter.buildShareText(doc, profile, language), doc.phone) },
-                onExportPdf = { DocumentExporter.sharePdf(context, DocumentExporter.createInvoicePdf(context, doc, profile, language)) },
-                onPrintPdf = { DocumentExporter.printPdf(context, DocumentExporter.createInvoicePdf(context, doc, profile, language)) }
+                onExportPdf = {
+                    runCatching { DocumentExporter.sharePdf(context, DocumentExporter.createInvoicePdf(context, doc, profile, language)) }
+                        .onFailure { Toast.makeText(context, SatuStrings.get("docs_pdf_failed", language), Toast.LENGTH_LONG).show() }
+                },
+                onPrintPdf = {
+                    runCatching { DocumentExporter.printPdf(context, DocumentExporter.createInvoicePdf(context, doc, profile, language)) }
+                        .onFailure { Toast.makeText(context, SatuStrings.get("docs_pdf_failed", language), Toast.LENGTH_LONG).show() }
+                }
             )
         }
         item { Spacer(modifier = Modifier.height(16.dp)) }
@@ -174,19 +181,19 @@ private fun DocumentCard(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SatuField(SatuStrings.get("docs_item", language), item.description, { v -> onUpdateItem(item.id) { it.copy(description = v) } })
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SatuField(SatuStrings.get("docs_qty", language), qtyStr, { v -> qtyStr = v; onUpdateItem(item.id) { it.copy(qty = MoneyMath.toDouble(MoneyMath.bd(v))) } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
-                        SatuField(SatuStrings.get("docs_price", language), priceStr, { v -> priceStr = v; onUpdateItem(item.id) { it.copy(unitPrice = MoneyMath.toDouble(MoneyMath.bd(v))) } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
+                        SatuField(SatuStrings.get("docs_qty", language), qtyStr, { v -> qtyStr = v; MoneyMath.parseAmount(v)?.takeIf { it >= java.math.BigDecimal.ONE }?.let { q -> onUpdateItem(item.id) { it.copy(qty = MoneyMath.toDouble(q)) } } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
+                        SatuField(SatuStrings.get("docs_price", language), priceStr, { v -> priceStr = v; MoneyMath.parseAmount(v)?.takeIf { it >= java.math.BigDecimal.ZERO }?.let { p -> onUpdateItem(item.id) { it.copy(unitPrice = MoneyMath.toDouble(p)) } } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
                         IconButton(onClick = { onRemoveItem(item.id) }) { Icon(Icons.Default.Close, contentDescription = SatuStrings.get("action_delete", language)) }
                     }
                 }
             }
             OutlinedButton(onClick = onAddItem, modifier = Modifier.heightIn(min = 48.dp)) { SatuText(SatuStrings.get("docs_add_item", language)) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SatuField(SatuStrings.get("docs_discount", language), discountInput, { v -> discountInput = v; onUpdate { it.copy(discount = MoneyMath.toDouble(MoneyMath.bd(v))) } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
-                SatuField(SatuStrings.get("docs_delivery", language), deliveryInput, { v -> deliveryInput = v; onUpdate { it.copy(delivery = MoneyMath.toDouble(MoneyMath.bd(v))) } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
+                SatuField(SatuStrings.get("docs_discount", language), discountInput, { v -> discountInput = v; MoneyMath.parseAmount(v)?.takeIf { it >= java.math.BigDecimal.ZERO }?.let { amount -> onUpdate { it.copy(discount = MoneyMath.toDouble(amount)) } } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
+                SatuField(SatuStrings.get("docs_delivery", language), deliveryInput, { v -> deliveryInput = v; MoneyMath.parseAmount(v)?.takeIf { it >= java.math.BigDecimal.ZERO }?.let { amount -> onUpdate { it.copy(delivery = MoneyMath.toDouble(amount)) } } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SatuField(SatuStrings.get("docs_paid_received", language), paidInput, { v -> paidInput = v; onUpdate { it.copy(paidAmount = MoneyMath.toDouble(MoneyMath.bd(v))) } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
+                SatuField(SatuStrings.get("docs_paid_received", language), paidInput, { v -> paidInput = v; MoneyMath.parseAmount(v)?.takeIf { it >= java.math.BigDecimal.ZERO }?.let { amount -> onUpdate { it.copy(paidAmount = MoneyMath.toDouble(amount)) } } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
                 SatuField(SatuStrings.get("docs_pay_method", language), invoice.paymentMethod, { v -> onUpdate { it.copy(paymentMethod = v) } }, modifier = Modifier.weight(1f))
             }
         }

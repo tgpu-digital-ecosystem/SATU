@@ -289,4 +289,108 @@ class SatuCoreUnitTest {
         assertFalse(resp.usedCloudCall)
         assertEquals("offline-local", resp.providerId)
     }
+
+    @Test
+    fun financialMath_parsingLineRoundingDiscountCapAndBreakEvenAreConsistent() {
+        assertNull(MoneyMath.parseAmount("1,5"))
+        assertNull(MoneyMath.parseAmount("broken"))
+        assertEquals(BigDecimal("1234.50"), MoneyMath.parseAmount("١٬٢٣٤٫٥٠"))
+        val items = listOf(
+            InvoiceLineItem(1L, "Synthetic A", 1.05, 0.10),
+            InvoiceLineItem(2L, "Synthetic B", 1.05, 0.10)
+        )
+        assertEquals(BigDecimal("0.11"), MoneyMath.lineTotal(1.05, 0.10))
+        assertEquals(BigDecimal("0.22"), MoneyMath.documentSubtotal(items))
+        assertEquals(BigDecimal("0.22"), MoneyMath.documentDiscount(items, BigDecimal("99.00")))
+        assertEquals(BigDecimal("5.00"), MoneyMath.calculateDocumentTotal(items, BigDecimal("99.00"), BigDecimal("5.00")))
+        val breakEven = MoneyMath.calculate(MoneyMath.bd("10"), BigDecimal.ZERO, BigDecimal.ZERO,
+            MoneyMath.bd("20"), MoneyMath.bd("20"), MoneyMath.bd("10"), MoneyMath.bd("50"))
+        assertEquals(7, breakEven.breakEvenUnits)
+        assertEquals(CoachStatus.LOSS, evaluateQuickCoach(10.0, 20.0, 10.0, 20.0, 90.0).status)
+    }
+
+    @Test
+    fun localRepository_doesNotOverwriteUnreadableBusinessStore() {
+        val temp = java.nio.file.Files.createTempDirectory("satu-synthetic-qa-").toFile()
+        try {
+            val repo = SatuRepository(storageDirectory = temp)
+            val initial = BackupPayload(notes = listOf(OrderNote(1L, name = "Synthetic QA", amount = 12.00)))
+            repo.saveSatuBackup(initial)
+            assertEquals(initial.notes, repo.loadSatuBackup().notes)
+            val file = File(temp, "satu_store_v3.json")
+            val corrupt = "{not valid synthetic JSON"
+            file.writeText(corrupt)
+            repo.loadSatuBackup()
+            assertTrue(repo.backupReadFailed)
+            assertTrue(runCatching { repo.saveSatuBackup(BackupPayload()) }.isFailure)
+            assertEquals(corrupt, file.readText())
+            val valid = repo.exportBackupJson(initial).getOrThrow()
+            assertTrue(repo.importBackupJson(valid).isSuccess)
+            assertFalse(repo.backupReadFailed)
+            assertEquals(initial.notes, repo.loadSatuBackup().notes)
+            repo.clearSatuLocalDataOnly()
+            assertFalse(file.exists())
+        } finally { temp.deleteRecursively() }
+    }
+
+    @Test
+    fun repository_rejectsInvalidFinancialBackupRecordsAndCsvFormulaInjection() {
+        val repo = SatuRepository(null)
+        listOf(
+            BackupPayload(expenses = listOf(ExpenseRecord(1L, amount = -2.0))),
+            BackupPayload(products = listOf(Product(1L, "Synthetic", unitCost = -1.0))),
+            BackupPayload(orders = listOf(SalesOrder(1L, "Synthetic", totalAmount = -1.0))),
+            BackupPayload(invoices = listOf(Invoice(1L, discount = -1.0))),
+            BackupPayload(notes = listOf(OrderNote(1L, amount = -1.0)))
+        ).forEach { assertTrue(repo.exportBackupJson(it).isFailure) }
+        val previous = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.GERMANY)
+            val csv = repo.exportSalesCsv(BackupPayload(invoices = listOf(
+                Invoice(1L, customer = "=1+1", amount = 12.50))))
+            assertTrue(csv.contains("\"'=1+1\""))
+            assertTrue(csv.contains(",12.50,12.50"))
+        } finally { java.util.Locale.setDefault(previous) }
+    }
+
+    @Test
+    fun offlineDraft_requiresExplicitQuantityAndPreservesZeroCostBoundary() = runBlocking {
+        val ai = OfflineLocalAiAssistant()
+        val result = ai.process("Price RM15, customer wants 20 boxes brownies.", "order_extract", AppLanguage.EN, "Synthetic")
+        assertEquals(20, result.extractedOrder?.quantity)
+        assertEquals(15.0, result.extractedOrder?.unitPriceRm!!, 0.001)
+        assertTrue(AiSafetyGuard.canSaveDraft(result.extractedOrder!!))
+        val incomplete = ai.process("Price RM12 without quantity", "order_extract", AppLanguage.EN, "Synthetic").extractedOrder!!
+        assertNull(incomplete.quantity)
+        assertFalse(AiSafetyGuard.canSaveDraft(incomplete))
+        val arabic = ai.process("الزبون يبي ٢٥ بوكس براوني يوم السبت. التكلفة ٨ والبيع ١٥.", "order_extract", AppLanguage.AR, "متجر").extractedOrder!!
+        assertEquals(25, arabic.quantity)
+        assertEquals(15.0, arabic.unitPriceRm!!, 0.001)
+        assertEquals(375.0, arabic.revenueRm!!, 0.001)
+        assertFalse(result.usedCloudCall)
+    }
+
+    @Test
+    fun offlineAssistantRedactsSyntheticSensitiveDataBeforeGeneratedShareableSummary() = runBlocking {
+        val ai = OfflineLocalAiAssistant()
+        val raw = "Synthetic order: IC 900101-14-5678, tel 012-345 6789, card 4111 1111 1111 1111"
+        val out = ai.process(raw, "note_summary", AppLanguage.EN, "Synthetic")
+        assertFalse(out.message.contains("900101-14-5678"))
+        assertFalse(out.message.contains("012-345 6789"))
+        assertFalse(out.message.contains("4111 1111 1111 1111"))
+        assertTrue(out.message.contains("[REDACTED_IC]"))
+        assertFalse(out.usedCloudCall)
+    }
+    @Test
+    fun persistedMoneyAndStockRejectInvalidWithoutCoercion() {
+        listOf("", "err", "1,2", "-2", "-0.001", "NaN", "Infinity").forEach { assertNull(MoneyMath.nonNegativeAmount(it)) }
+        assertEquals(java.math.BigDecimal("0.00"), MoneyMath.nonNegativeAmount("0"))
+        assertNull(MoneyMath.positiveAmount("0"))
+        assertEquals(java.math.BigDecimal("12.50"), MoneyMath.positiveAmount("١٢٫٥٠"))
+        assertNull(MoneyMath.orderQuantity("0.5"))
+        assertEquals(java.math.BigDecimal("1.25"), MoneyMath.orderQuantity("1.25"))
+        assertEquals(12, MoneyMath.stockQuantity("١٢"))
+        listOf("", "-1", "1.2", "1,000", "2147483648", "NaN").forEach { assertNull(MoneyMath.stockQuantity(it)) }
+        assertEquals(0, MoneyMath.stockQuantity("0"))
+    }
 }

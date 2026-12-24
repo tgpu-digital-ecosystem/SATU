@@ -22,6 +22,7 @@ import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import android.text.Layout
 import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
 import android.text.TextPaint
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
@@ -31,6 +32,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.URLEncoder
+import java.math.RoundingMode
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -44,6 +46,7 @@ object Formatters {
         NumberFormat.getNumberInstance(Locale("en", "MY")).apply {
             maximumFractionDigits = 2
             minimumFractionDigits = 2
+            roundingMode = RoundingMode.HALF_UP
         }
 
     /** Formats RM currency safely and isolates LTR direction so values never flip inside Arabic RTL sentences. */
@@ -101,14 +104,12 @@ object DocumentExporter {
         isRtl: Boolean,
         alignEnd: Boolean = false
     ): Float {
-        val alignment = when {
-            alignEnd && isRtl -> Layout.Alignment.ALIGN_NORMAL
-            alignEnd -> Layout.Alignment.ALIGN_OPPOSITE
-            isRtl -> Layout.Alignment.ALIGN_OPPOSITE
-            else -> Layout.Alignment.ALIGN_NORMAL
-        }
+        // ALIGN_NORMAL follows paragraph direction; explicit bidi heuristics prevent
+        // Arabic content from defaulting to a Latin paragraph direction.
+        val alignment = if (alignEnd) Layout.Alignment.ALIGN_OPPOSITE else Layout.Alignment.ALIGN_NORMAL
         val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(40))
             .setAlignment(alignment)
+            .setTextDirection(if (isRtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)
             .setIncludePad(true)
             .setLineSpacing(2f, 1.15f)
             .build()
@@ -127,7 +128,7 @@ object DocumentExporter {
             if (profile.ssmNumber.isNotBlank()) append("\nSSM: ${profile.ssmNumber}")
         }
         val itemsText = invoice.resolvedItems().mapIndexed { idx, item ->
-            "${idx + 1}. ${item.description.ifBlank { SatuStrings.get("docs_item", lang) }} — ${trimQty(item.qty)} × ${Formatters.money(item.unitPrice)} = ${Formatters.money(item.qty * item.unitPrice)}"
+            "${idx + 1}. ${item.description.ifBlank { SatuStrings.get("docs_item", lang) }} — ${trimQty(item.qty)} × ${Formatters.money(item.unitPrice)} = ${Formatters.money(MoneyMath.toDouble(MoneyMath.lineTotal(item.qty, item.unitPrice)))}"
         }.joinToString("\n")
         val docTitle = invoice.documentType.label(lang)
         val payMethod = invoice.paymentMethod.ifBlank { profile.payment.ifBlank { "—" } }
@@ -195,11 +196,12 @@ object DocumentExporter {
         drawShapedText(canvas, SatuStrings.get("docs_price", lang), 420f, y + 3f, 120, headPaint, false, alignEnd = true)
         y += 32f
 
+        var overflow = false
         invoice.resolvedItems().forEach { item ->
-            if (y > 700f) return@forEach
+            if (y > 700f) { overflow = true; return@forEach }
             val h = drawShapedText(canvas, item.description.ifBlank { SatuStrings.get("docs_item", lang) }, 52f, y, 280, bodyPaint, isRtl)
             drawShapedText(canvas, trimQty(item.qty), 340f, y, 70, bodyPaint, false)
-            drawShapedText(canvas, Formatters.money(item.qty * item.unitPrice, isolateLtr = false), 420f, y, 120, bodyPaint, false, alignEnd = true)
+            drawShapedText(canvas, Formatters.money(MoneyMath.toDouble(MoneyMath.lineTotal(item.qty, item.unitPrice)), isolateLtr = false), 420f, y, 120, bodyPaint, false, alignEnd = true)
             y += h.coerceAtLeast(18f) + 6f
             canvas.drawLine(44f, y - 3f, 551f, y - 3f, linePaint)
         }
@@ -218,13 +220,20 @@ object DocumentExporter {
         }
         val payInfo = invoice.paymentMethod.ifBlank { profile.payment }
         if (!invoice.isPaid && payInfo.isNotBlank()) {
-            drawShapedText(canvas, "${SatuStrings.get("docs_pay_method", lang)}: $payInfo", 44f, y, 507, mutedPaint, isRtl)
+            y += drawShapedText(canvas, "${SatuStrings.get("docs_pay_method", lang)}: $payInfo", 44f, y, 507, mutedPaint, isRtl)
         }
-        drawShapedText(canvas, SatuStrings.get("doc_disclaimer", lang), 44f, 796f, 507, mutedPaint, isRtl)
-
+        val footerHeight = drawShapedText(canvas, SatuStrings.get("doc_disclaimer", lang), 44f, 796f, 507, mutedPaint, isRtl)
         pdf.finishPage(page)
-        FileOutputStream(file).use { pdf.writeTo(it) }
-        pdf.close()
+        // Do not silently issue a financial document that dropped line items or overlaps its totals.
+        if (overflow || y > 780f || footerHeight > 40f) {
+            pdf.close()
+            throw java.io.IOException("Complete PDF exceeds the current one-page layout.")
+        }
+        try {
+            FileOutputStream(file).use { pdf.writeTo(it) }
+        } finally {
+            pdf.close()
+        }
         return file
     }
 

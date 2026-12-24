@@ -44,32 +44,68 @@ fun SatuSettingsScreen(
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     var confirmWipe by remember { mutableStateOf(false) }
+    var pendingRestore by remember { mutableStateOf<String?>(null) }
 
+    fun exportError() = onSetBanner(SatuStrings.get("banner_export_failed", language))
     val exportJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
             onBuildBackupJson().onSuccess { json ->
-                runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) } }
-                    .onSuccess { onSetBanner(SatuStrings.get("banner_backup_exported", language)) }
-            }
+                runCatching {
+                    requireNotNull(context.contentResolver.openOutputStream(uri)).use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                }.onSuccess { onSetBanner(SatuStrings.get("banner_backup_exported", language)) }
+                    .onFailure { exportError() }
+            }.onFailure { exportError() }
         }
     }
 
     val exportCsvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) {
-            runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(onBuildSalesCsv().toByteArray(Charsets.UTF_8)) } }
-                .onSuccess { onSetBanner(SatuStrings.get("banner_csv_exported", language)) }
+            runCatching {
+                requireNotNull(context.contentResolver.openOutputStream(uri)).use { it.write(onBuildSalesCsv().toByteArray(Charsets.UTF_8)) }
+            }.onSuccess { onSetBanner(SatuStrings.get("banner_csv_exported", language)) }
+                .onFailure { exportError() }
         }
     }
 
     val importJsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            runCatching { context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty() }
-                .onSuccess { raw ->
+            runCatching {
+                requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        if (read == 0) continue
+                        total += read
+                        require(total <= com.example.data.SatuRepository.MAX_BACKUP_BYTES) { "Backup exceeds safety limit." }
+                        output.write(buffer, 0, read)
+                    }
+                    output.toString(Charsets.UTF_8.name())
+                }
+            }.onSuccess { raw -> pendingRestore = raw }
+                .onFailure { onSetBanner(SatuStrings.get("banner_storage_blocked", language)) }
+        }
+    }
+
+    pendingRestore?.let { raw ->
+        AlertDialog(
+            onDismissRequest = { pendingRestore = null },
+            title = { SatuText(SatuStrings.get("settings_restore_confirm_title", language)) },
+            text = { SatuText(SatuStrings.get("settings_restore_confirm_body", language)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingRestore = null
                     onRestoreBackupJson(raw)
                         .onSuccess { onSetBanner(SatuStrings.get("banner_backup_restored", language)) }
-                        .onFailure { onSetBanner(it.message ?: "Error") }
-                }
-        }
+                        .onFailure { onSetBanner(SatuStrings.get("banner_storage_blocked", language)) }
+                }) { SatuText(SatuStrings.get("settings_import_json", language)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestore = null }) { SatuText(SatuStrings.get("action_cancel", language)) }
+            }
+        )
     }
 
     if (confirmWipe) {

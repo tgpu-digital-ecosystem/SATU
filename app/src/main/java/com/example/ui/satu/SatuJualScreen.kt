@@ -63,6 +63,11 @@ fun SatuJualScreen(
     var pPrice by remember { mutableStateOf("") }
     var pCost by remember { mutableStateOf("") }
     var pStock by remember { mutableStateOf("10") }
+    val orderQty = MoneyMath.orderQuantity(oQty)
+    val orderPrice = MoneyMath.nonNegativeAmount(oPrice)
+    val productPrice = MoneyMath.nonNegativeAmount(pPrice)
+    val productCost = MoneyMath.nonNegativeAmount(pCost)
+    val productStock = MoneyMath.stockQuantity(pStock)
 
     pendingStatusChange?.let { (order, newStatus) ->
         AlertDialog(
@@ -123,12 +128,18 @@ fun SatuJualScreen(
                             SatuField(SatuStrings.get("docs_price", language), oPrice, { oPrice = it }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
                         }
                         SatuField(SatuStrings.get("jual_delivery_note", language), oNote, { oNote = it })
+                        if ((oQty.isNotBlank() && orderQty == null) || (oPrice.isNotBlank() && orderPrice == null)) {
+                            SatuText(SatuStrings.get("entry_invalid_values", language), style = MaterialTheme.typography.bodySmall.copy(color = cs.error))
+                        }
                         SatuPrimaryButton(
                             SatuStrings.get("jual_save_order", language),
                             icon = Icons.Default.AddShoppingCart,
+                            enabled = orderQty != null && orderPrice != null,
                             onClick = {
-                                onAddOrder(oCust, oPhone, oItem, MoneyMath.toDouble(MoneyMath.bd(oQty)), MoneyMath.toDouble(MoneyMath.bd(oPrice)), oNote)
-                                oCust = ""; oPhone = ""; oItem = ""; oQty = "1"; oPrice = ""; oNote = ""
+                                if (orderQty != null && orderPrice != null) {
+                                    onAddOrder(oCust, oPhone, oItem, MoneyMath.toDouble(orderQty), MoneyMath.toDouble(orderPrice), oNote)
+                                    oCust = ""; oPhone = ""; oItem = ""; oQty = "1"; oPrice = ""; oNote = ""
+                                }
                             },
                             modifier = Modifier.testTag("add_order_button")
                         )
@@ -222,12 +233,18 @@ fun SatuJualScreen(
                             SatuField(SatuStrings.get("jual_cost", language), pCost, { pCost = it }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
                             SatuField(SatuStrings.get("jual_stock", language), pStock, { pStock = it }, keyboardType = KeyboardType.Number, modifier = Modifier.weight(0.7f))
                         }
+                        if ((pPrice.isNotBlank() && productPrice == null) || (pCost.isNotBlank() && productCost == null) || (pStock.isNotBlank() && productStock == null)) {
+                            SatuText(SatuStrings.get("entry_invalid_values", language), style = MaterialTheme.typography.bodySmall.copy(color = cs.error))
+                        }
                         SatuPrimaryButton(
                             SatuStrings.get("jual_save_product", language),
                             icon = Icons.Default.AddBox,
+                            enabled = pName.isNotBlank() && productPrice != null && productCost != null && productStock != null,
                             onClick = {
-                                onAddProduct(pName, pVariant, MoneyMath.toDouble(MoneyMath.bd(pPrice)), MoneyMath.toDouble(MoneyMath.bd(pCost)), pStock.toIntOrNull() ?: 0)
-                                pName = ""; pVariant = ""; pPrice = ""; pCost = ""; pStock = "10"
+                                if (pName.isNotBlank() && productPrice != null && productCost != null && productStock != null) {
+                                    onAddProduct(pName, pVariant, MoneyMath.toDouble(productPrice), MoneyMath.toDouble(productCost), productStock)
+                                    pName = ""; pVariant = ""; pPrice = ""; pCost = ""; pStock = "10"
+                                }
                             },
                             modifier = Modifier.testTag("add_product_button")
                         )

@@ -4,8 +4,13 @@ import android.content.Context
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 
-class SatuRepository(context: Context? = null) {
+class SatuRepository(context: Context? = null, storageDirectory: File? = null) {
+
+    var backupReadFailed: Boolean = false
+        private set
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -13,7 +18,7 @@ class SatuRepository(context: Context? = null) {
         prettyPrint = false
     }
 
-    private val appDir: File? = context?.let { File(it.filesDir, "satu_store").apply { mkdirs() } }
+    private val appDir: File? = (storageDirectory ?: context?.let { File(it.filesDir, "satu_store") })?.apply { mkdirs() }
     private val satuFile: File? = appDir?.let { File(it, "satu_store_v3.json") }
     private val legacyV2File: File? = appDir?.let { File(it, "satu_v2.json") }
     private val flagsFile: File? = appDir?.let { File(it, "satu_flags.json") }
@@ -23,19 +28,26 @@ class SatuRepository(context: Context? = null) {
         const val MAX_BACKUP_RECORDS = 10_000
     }
 
+    @Synchronized
     fun loadSatuBackup(): BackupPayload {
-        return runCatching {
+        return try {
             val source = when {
                 satuFile?.exists() == true -> satuFile
                 legacyV2File?.exists() == true -> legacyV2File
-                else -> return BackupPayload()
+                else -> { backupReadFailed = false; return BackupPayload() }
             }
-            json.decodeFromString<BackupPayload>(source.readText(Charsets.UTF_8))
-        }.getOrDefault(BackupPayload())
+            json.decodeFromString<BackupPayload>(source.readText(Charsets.UTF_8)).also { backupReadFailed = false }
+        } catch (_: Exception) {
+            // Never silently replace unreadable local business records with an empty store.
+            backupReadFailed = true
+            BackupPayload()
+        }
     }
 
+    @Synchronized
     fun saveSatuBackup(payload: BackupPayload) {
         val target = satuFile ?: return
+        check(!backupReadFailed) { "Existing SATU records could not be read; choose explicit backup restoration before writing." }
         writeAtomically(target, json.encodeToString(payload))
     }
 
@@ -52,9 +64,19 @@ class SatuRepository(context: Context? = null) {
         writeAtomically(target, json.encodeToString(flags))
     }
 
+    @Synchronized
     fun clearSatuLocalDataOnly() {
-        satuFile?.delete()
-        legacyV2File?.delete()
+        // Called only after the UI's explicit local-data delete confirmation.
+        try {
+            // Remove the legacy copy first so a failed deletion cannot revive stale records.
+            for (f in listOfNotNull(legacyV2File, satuFile)) {
+                if (f.exists() && !f.delete()) throw IOException("Local SATU record deletion could not be verified.")
+            }
+            backupReadFailed = false
+        } catch (e: Exception) {
+            backupReadFailed = true
+            throw e
+        }
     }
 
     fun exportBackupJson(payload: BackupPayload): Result<String> = runCatching {
@@ -67,6 +89,7 @@ class SatuRepository(context: Context? = null) {
         encoded
     }
 
+    @Synchronized
     fun importBackupJson(raw: String, persistToDisk: Boolean = true): Result<BackupPayload> = runCatching {
         val byteLen = raw.toByteArray(Charsets.UTF_8).size
         if (byteLen > MAX_BACKUP_BYTES) {
@@ -77,13 +100,9 @@ class SatuRepository(context: Context? = null) {
         val deduplicated = deduplicate(decoded)
         val target = satuFile
         if (persistToDisk && target != null) {
-            val previous = if (target.exists()) target.readText(Charsets.UTF_8) else null
-            try {
-                writeAtomically(target, json.encodeToString(deduplicated))
-            } catch (e: Exception) {
-                if (previous != null) runCatching { writeAtomically(target, previous) }
-                throw e
-            }
+            // Atomic rename preserves the original file if writing fails.
+            writeAtomically(target, json.encodeToString(deduplicated))
+            backupReadFailed = false
         }
         deduplicated
     }
@@ -92,21 +111,24 @@ class SatuRepository(context: Context? = null) {
         if (data.version !in 1..3) {
             throw IllegalArgumentException("Unsupported backup version: ${data.version}")
         }
-        val totalRecords = data.notes.size + data.invoices.size + data.customers.size + data.products.size + data.orders.size + data.expenses.size
+        val totalRecords = listOf(data.notes, data.invoices, data.customers, data.products, data.orders, data.expenses)
+            .sumOf { it.size.toLong() } + data.notes.sumOf { it.checklist.size.toLong() } +
+            data.invoices.sumOf { it.items.size.toLong() } + data.orders.sumOf { it.items.size.toLong() }
         if (totalRecords > MAX_BACKUP_RECORDS) {
             throw IllegalArgumentException("Backup exceeds maximum record limit ($MAX_BACKUP_RECORDS).")
         }
-        if (data.notes.any { !it.amount.isFinite() }) {
-            throw IllegalArgumentException("Invalid note amount.")
+        fun valid(value: Double) = value.isFinite() && value >= 0.0
+        fun validItem(item: InvoiceLineItem) = valid(item.qty) && item.qty >= 1.0 && valid(item.unitPrice)
+        require(data.notes.all { valid(it.amount) }) { "Invalid note amount." }
+        require(data.invoices.all { inv ->
+            listOf(inv.qty, inv.unitPrice, inv.discount, inv.delivery, inv.amount, inv.paidAmount).all(::valid) &&
+            inv.status in setOf("Paid", "Unpaid") && inv.items.all(::validItem)
+        }) { "Invalid invoice record." }
+        require(data.products.all { valid(it.unitPrice) && valid(it.unitCost) && it.stockQty >= 0 && it.lowStockThreshold >= 0 }) {
+            "Invalid product record."
         }
-        if (data.invoices.any { inv ->
-                !inv.amount.isFinite() ||
-                    (inv.status != "Paid" && inv.status != "Unpaid") ||
-                    inv.items.any { !it.qty.isFinite() || it.qty < 1.0 || !it.unitPrice.isFinite() || it.unitPrice < 0.0 }
-            }
-        ) {
-            throw IllegalArgumentException("Invalid invoice record.")
-        }
+        require(data.orders.all { valid(it.totalAmount) && it.items.all(::validItem) }) { "Invalid order record." }
+        require(data.expenses.all { valid(it.amount) }) { "Invalid expense amount." }
         if (data.lang !in AppLanguage.supportedCodes) {
             throw IllegalArgumentException("Invalid language code: ${data.lang}")
         }
@@ -123,18 +145,33 @@ class SatuRepository(context: Context? = null) {
 
     fun exportSalesCsv(payload: BackupPayload): String {
         val header = "Type,Reference,Customer,Status,Date,AmountMYR,BalanceDueMYR"
+        fun csvText(value: String): String {
+            // Prevent spreadsheet formulas in exported free-text fields.
+            val leading = value.trimStart()
+            val safe = if (leading.firstOrNull() in listOf('=', '+', '-', '@') ||
+                value.firstOrNull() in listOf('\t', '\r', '\n')) "'$value" else value
+            return "\"" + safe.replace("\"", "\"\"") + "\""
+        }
         val rows = payload.invoices.map { inv ->
-            val safeCustomer = inv.customer.replace("\"", "\"\"")
-            "${inv.documentType.name},${inv.displayCode()},\"$safeCustomer\",${inv.status},${inv.date},${"%.2f".format(inv.amount)},${"%.2f".format(inv.balanceDue)}"
+            listOf(csvText(inv.documentType.name), csvText(inv.displayCode()), csvText(inv.customer),
+                csvText(inv.status), csvText(inv.date), MoneyMath.bd(inv.amount).toPlainString(),
+                MoneyMath.bd(inv.balanceDue).toPlainString()).joinToString(",")
         }
         return (listOf(header) + rows).joinToString("\n")
     }
 
     private fun writeAtomically(target: File, content: String) {
-        val temp = File(target.parentFile, "${target.name}.tmp")
-        temp.writeText(content, Charsets.UTF_8)
-        if (!temp.renameTo(target)) {
-            target.writeText(content, Charsets.UTF_8)
+        val parent = target.parentFile ?: throw IOException("Missing SATU storage directory.")
+        val temp = File.createTempFile("satu-", ".tmp", parent)
+        try {
+            FileOutputStream(temp).use { stream ->
+                stream.write(content.toByteArray(Charsets.UTF_8))
+                stream.flush()
+                stream.fd.sync()
+            }
+            // Same-directory POSIX rename is atomic on Android; on failure keep original bytes.
+            if (!temp.renameTo(target)) throw IOException("SATU safe-write failed; original file preserved.")
+        } finally {
             temp.delete()
         }
     }

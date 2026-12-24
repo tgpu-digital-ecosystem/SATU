@@ -148,14 +148,14 @@ class MainActivity : ComponentActivity() {
                                             onAddNote = { viewModel.addNote(it) },
                                             onUpdateNote = { id, fn -> viewModel.updateNote(id, fn) },
                                             onDeleteNote = { viewModel.deleteNote(it) },
-                                            onCreateInvoice = { note -> viewModel.createInvoiceFromNote(note); navigate("docs") },
+                                            onCreateInvoice = { note -> if (viewModel.createInvoiceFromNote(note) > 0) navigate("docs") },
                                             onAiAnalyzeNote = { prompt -> aiPrefillPrompt = prompt; navigate("ai") },
                                             modifier = contentModifier
                                         )
                                         "calc" -> SatuCalcScreen(
                                             state.language, state.calculator, state.expenses,
                                             onUpdateCalc = { viewModel.updateCalculator(it) },
-                                            onCreateDoc = { type -> viewModel.createDocumentFromCalculator(type); navigate("docs") },
+                                            onCreateDoc = { type -> if (viewModel.createDocumentFromCalculator(type) > 0) navigate("docs") },
                                             onAddExpense = { cat, desc, amt -> viewModel.addExpense(cat, desc, amt) },
                                             onDeleteExpense = { viewModel.deleteExpense(it) },
                                             modifier = contentModifier

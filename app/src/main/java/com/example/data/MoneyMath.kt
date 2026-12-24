@@ -11,11 +11,38 @@ object MoneyMath {
     private val TWO_DP = 2
     private val HUNDRED = BigDecimal("100")
 
-    fun bd(value: String?): BigDecimal {
-        val cleaned = value?.trim()?.replace(",", "") ?: return BigDecimal.ZERO
-        if (cleaned.isEmpty()) return BigDecimal.ZERO
-        return cleaned.toBigDecimalOrNull()?.setScale(TWO_DP, RoundingMode.HALF_UP) ?: BigDecimal.ZERO
+    /** Parses MYR input without silently interpreting malformed text as a different amount. */
+    fun parseAmount(value: String?): BigDecimal? {
+        val text = value?.trim()?.map { ch ->
+            when (ch) {
+                '٫' -> '.'
+                '٬' -> ','
+                else -> ch.digitToIntOrNull()?.digitToChar() ?: ch
+            }
+        }?.joinToString("") ?: return null
+        if (text.length !in 1..32) return null
+        if (!Regex("[+-]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]+)?").matches(text)) return null
+        return text.replace(",", "").toBigDecimalOrNull()?.setScale(TWO_DP, RoundingMode.HALF_UP)
     }
+
+    /** Strict input for persisted values; malformed, negative, and blank are not zero. */
+    fun nonNegativeAmount(value: String?): BigDecimal? =
+        parseAmount(value)?.takeIf { it >= BigDecimal.ZERO && value?.trim()?.startsWith("-") == false }
+
+    fun positiveAmount(value: String?): BigDecimal? =
+        nonNegativeAmount(value)?.takeIf { it > BigDecimal.ZERO }
+
+    fun orderQuantity(value: String?): BigDecimal? =
+        nonNegativeAmount(value)?.takeIf { it >= BigDecimal.ONE }
+
+    /** Inventory counts must be whole, nonnegative integers, including native-script digits. */
+    fun stockQuantity(value: String?): Int? {
+        val normalized = value?.trim()?.map { it.digitToIntOrNull()?.digitToChar() ?: it }?.joinToString("") ?: return null
+        if (!Regex("[0-9]+").matches(normalized)) return null
+        return normalized.toIntOrNull()
+    }
+
+    fun bd(value: String?): BigDecimal = parseAmount(value) ?: BigDecimal.ZERO
 
     fun bd(value: Double): BigDecimal {
         if (!value.isFinite()) return BigDecimal.ZERO
@@ -89,8 +116,13 @@ object MoneyMath {
         } else sellingPricePerUnit
         val contribution = round2(effectivePrice - directPerUnit)
         val fixedTotal = deliveryPerOrder + extraFixedCost
-        val breakEven = if (contribution > BigDecimal.ZERO && fixedTotal > BigDecimal.ZERO) {
-            fixedTotal.divide(contribution, 0, RoundingMode.CEILING).toInt()
+        // A fixed order discount is a fixed deduction; do not incorrectly spread it into
+        // a rounded per-unit contribution when solving the break-even unit equation.
+        val undiscountedContribution = sellingPricePerUnit - directPerUnit
+        val fixedAndDiscount = fixedTotal + discountAmount
+        val breakEven = if (undiscountedContribution > BigDecimal.ZERO && fixedAndDiscount > BigDecimal.ZERO) {
+            fixedAndDiscount.divide(undiscountedContribution, 0, RoundingMode.CEILING)
+                .min(BigDecimal(Int.MAX_VALUE)).toInt()
         } else 0
 
         return CostBreakdown(
@@ -115,19 +147,22 @@ object MoneyMath {
         )
     }
 
+    fun lineTotal(qty: Double, unitPrice: Double): BigDecimal =
+        round2(bd(qty.coerceAtLeast(0.0)) * bd(unitPrice.coerceAtLeast(0.0)))
+
+    fun documentSubtotal(items: List<InvoiceLineItem>): BigDecimal =
+        round2(items.fold(BigDecimal.ZERO) { acc, item -> acc + lineTotal(item.qty, item.unitPrice) })
+
+    fun documentDiscount(items: List<InvoiceLineItem>, discount: BigDecimal): BigDecimal =
+        round2(discount.max(BigDecimal.ZERO).min(documentSubtotal(items)))
+
     fun calculateDocumentTotal(
         items: List<InvoiceLineItem>,
         discount: BigDecimal,
         delivery: BigDecimal
-    ): BigDecimal {
-        val subtotal = items.fold(BigDecimal.ZERO) { acc, item ->
-            val q = bd(item.qty.coerceAtLeast(0.0))
-            val p = bd(item.unitPrice.coerceAtLeast(0.0))
-            acc + (q * p)
-        }
-        val total = subtotal - discount.max(BigDecimal.ZERO) + delivery.max(BigDecimal.ZERO)
-        return round2(total.max(BigDecimal.ZERO))
-    }
+    ): BigDecimal = round2(
+        documentSubtotal(items) - documentDiscount(items, discount) + delivery.max(BigDecimal.ZERO)
+    )
 
     fun balanceDue(total: BigDecimal, paidAmount: BigDecimal): BigDecimal =
         round2((total - paidAmount.max(BigDecimal.ZERO)).max(BigDecimal.ZERO))
