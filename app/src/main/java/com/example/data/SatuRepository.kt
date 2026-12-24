@@ -107,8 +107,8 @@ class SatuRepository(context: Context? = null) {
         ) {
             throw IllegalArgumentException("Invalid invoice record.")
         }
-        if (data.lang != "ms" && data.lang != "en" && data.lang != "ar") {
-            throw IllegalArgumentException("Invalid language code.")
+        if (data.lang !in AppLanguage.supportedCodes) {
+            throw IllegalArgumentException("Invalid language code: ${data.lang}")
         }
     }
 

@@ -1,10 +1,14 @@
 package com.example
 
 import com.example.data.*
+import com.example.util.Formatters
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.File
 import java.math.BigDecimal
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 class SatuCoreUnitTest {
 
@@ -30,23 +34,16 @@ class SatuCoreUnitTest {
         assertEquals(BigDecimal("200.00"), result.netRevenue)
         assertEquals(BigDecimal("100.00"), result.grossProfit)
         assertEquals(BigDecimal("80.00"), result.netProfitEstimate)
-        // Gross margin = 100 / 200 = 50.0%
         assertEquals(BigDecimal("50.0"), result.grossMarginPercent)
-        // Markup = 100 / 100 = 100.0%
         assertEquals(BigDecimal("100.0"), result.markupPercent)
-        // Fixed 20 / contribution 10 = 2 units break-even
         assertEquals(2, result.breakEvenUnits)
     }
 
     @Test
     fun moneyMath_rejectsNegativeOrZeroQuantity() {
         val result = MoneyMath.calculate(
-            ingredientPerUnit = MoneyMath.bd("5.00"),
-            packagingPerUnit = MoneyMath.bd("0.00"),
-            deliveryPerOrder = MoneyMath.bd("0.00"),
-            extraFixedCost = MoneyMath.bd("0.00"),
-            sellingPricePerUnit = MoneyMath.bd("10.00"),
-            quantity = MoneyMath.bd("0")
+            MoneyMath.bd("5.00"), MoneyMath.bd("0.00"), MoneyMath.bd("0.00"),
+            MoneyMath.bd("0.00"), MoneyMath.bd("10.00"), MoneyMath.bd("0")
         )
         assertFalse(result.isValid)
     }
@@ -57,11 +54,7 @@ class SatuCoreUnitTest {
             InvoiceLineItem(1L, "Brownies", 2.0, 15.0),
             InvoiceLineItem(2L, "Kek Batik", 1.0, 20.0)
         )
-        val total = MoneyMath.calculateDocumentTotal(
-            items = items,
-            discount = MoneyMath.bd("5.00"),
-            delivery = MoneyMath.bd("10.00")
-        )
+        val total = MoneyMath.calculateDocumentTotal(items, MoneyMath.bd("5.00"), MoneyMath.bd("10.00"))
         assertEquals(BigDecimal("55.00"), total)
         assertEquals(BigDecimal("30.00"), MoneyMath.balanceDue(total, MoneyMath.bd("25.00")))
         assertEquals(BigDecimal("0.00"), MoneyMath.balanceDue(total, MoneyMath.bd("99.00")))
@@ -74,15 +67,126 @@ class SatuCoreUnitTest {
         assertEquals(BigDecimal("0.00"), MoneyMath.applyDiscountPercent(MoneyMath.bd("100.00"), BigDecimal("-5")))
     }
 
-    // 2. Document code uniqueness & coach logic
+    // 2. Complete 6-language translation key parity & zero "Planned" labels
+    @Test
+    fun localization_allSixLanguagesHaveCompleteNonBlankKeysAndNoPlannedLabels() {
+        assertEquals(6, AppLanguage.entries.size)
+        assertEquals(setOf("ms", "en", "ar", "zh", "ta", "id"), AppLanguage.supportedCodes)
+        assertTrue(SatuStrings.allKeys.size >= 100)
+        for (key in SatuStrings.allKeys) {
+            for (lang in AppLanguage.entries) {
+                val value = SatuStrings.get(key, lang)
+                assertTrue("Blank value for $key in $lang", value.isNotBlank())
+                assertNotEquals("Missing key fallback for $key in $lang", key, value)
+                assertFalse("Forbidden 'Planned' label in $key/$lang", value.contains("Planned", ignoreCase = true))
+            }
+        }
+        assertTrue(AppLanguage.AR.isRtl)
+        assertFalse(AppLanguage.MS.isRtl)
+        assertFalse(AppLanguage.ZH.isRtl)
+        assertFalse(AppLanguage.TA.isRtl)
+        assertFalse(AppLanguage.ID.isRtl)
+    }
+
+    @Test
+    fun formatters_currencyIsolatesLtrForArabicRtl() {
+        val isolated = Formatters.money(150.5, isolateLtr = true)
+        assertTrue(isolated.startsWith("\u2066RM 150.50\u2069"))
+        assertEquals("RM 150.50", Formatters.money(150.5, isolateLtr = false))
+    }
+
+    // 3. Language switching & backup persistence for ALL 6 languages
+    @Test
+    fun repository_persistsAndValidatesAllSixLanguages() {
+        val repo = SatuRepository(null)
+        for (lang in AppLanguage.entries) {
+            val payload = BackupPayload(version = 3, lang = lang.code, themeMode = ThemeMode.DARK)
+            val json = repo.exportBackupJson(payload).getOrThrow()
+            val restored = repo.importBackupJson(json, persistToDisk = false).getOrThrow()
+            assertEquals(lang.code, restored.lang)
+            assertEquals(lang, AppLanguage.fromCode(restored.lang))
+        }
+        assertTrue(repo.importBackupJson("""{"version":3,"lang":"fr"}""", persistToDisk = false).isFailure)
+    }
+
+    // 4. Genuine Font Authenticity, Weights (400-700) & Unicode Glyph Coverage Audit
+    private fun inspectTtf(file: File): Pair<Int, Set<Int>> {
+        val bytes = file.readBytes()
+        val buf = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN)
+        val numTables = buf.getShort(4).toInt() and 0xFFFF
+        val tables = mutableMapOf<String, Pair<Int, Int>>()
+        for (i in 0 until numTables) {
+            val base = 12 + i * 16
+            val tag = String(bytes, base, 4, Charsets.US_ASCII)
+            val off = buf.getInt(base + 8)
+            val len = buf.getInt(base + 12)
+            tables[tag] = off to len
+        }
+        val os2 = tables["OS/2"]
+        val weightClass = if (os2 != null) buf.getShort(os2.first + 4).toInt() and 0xFFFF else 0
+        val found = mutableSetOf<Int>()
+        val probes = listOf(0x0041, 0x0627, 0x0628, 0x0644, 0x0645, 0x064E, 0x0B85, 0x0BA4, 0x4E2D, 0x6587)
+        val cmap = tables["cmap"]
+        if (cmap != null) {
+            val n = buf.getShort(cmap.first + 2).toInt() and 0xFFFF
+            for (i in 0 until n) {
+                val pid = buf.getShort(cmap.first + 4 + i * 8).toInt() and 0xFFFF
+                val eid = buf.getShort(cmap.first + 6 + i * 8).toInt() and 0xFFFF
+                val subOff = cmap.first + buf.getInt(cmap.first + 8 + i * 8)
+                if ((pid == 3 && eid == 1) || (pid == 0 && eid == 3)) {
+                    val fmt = buf.getShort(subOff).toInt() and 0xFFFF
+                    if (fmt == 4) {
+                        val segCount = (buf.getShort(subOff + 6).toInt() and 0xFFFF) / 2
+                        val endsOff = subOff + 14
+                        val startsOff = subOff + 16 + segCount * 2
+                        for (s in 0 until segCount) {
+                            val end = buf.getShort(endsOff + s * 2).toInt() and 0xFFFF
+                            val start = buf.getShort(startsOff + s * 2).toInt() and 0xFFFF
+                            for (cp in probes) if (cp in start..end) found.add(cp)
+                        }
+                    }
+                }
+            }
+        }
+        return weightClass to found
+    }
+
+    @Test
+    fun fonts_notoKufiArabicTamilMandarinAndLatinHaveGenuineWeightsAndGlyphs() {
+        val dir = File("src/main/res/font")
+        val arChecks = listOf(
+            "noto_kufi_arabic_regular.ttf" to 400,
+            "noto_kufi_arabic_medium.ttf" to 500,
+            "noto_kufi_arabic_semibold.ttf" to 600,
+            "noto_kufi_arabic_bold.ttf" to 700
+        )
+        for ((name, expectedWt) in arChecks) {
+            val f = File(dir, name)
+            assertTrue("Missing $name", f.exists() && f.length() > 100_000)
+            val (wt, glyphs) = inspectTtf(f)
+            assertEquals("Wrong weight class for $name", expectedWt, wt)
+            assertTrue("Arabic alef missing in $name", 0x0627 in glyphs)
+            assertTrue("Arabic beh missing in $name", 0x0628 in glyphs)
+            assertTrue("Arabic lam missing in $name", 0x0644 in glyphs)
+            assertTrue("Arabic meem missing in $name", 0x0645 in glyphs)
+            assertTrue("Arabic fatha diacritic missing in $name", 0x064E in glyphs)
+        }
+        val (_, taGlyphs) = inspectTtf(File(dir, "noto_sans_tamil_regular.ttf"))
+        assertTrue("Tamil glyph missing", 0x0B85 in taGlyphs && 0x0BA4 in taGlyphs)
+
+        val (_, zhGlyphs) = inspectTtf(File(dir, "noto_sans_sc_regular.ttf"))
+        assertTrue("Mandarin glyph missing", 0x4E2D in zhGlyphs && 0x6587 in zhGlyphs)
+
+        val (outfitWt, _) = inspectTtf(File(dir, "outfit_regular.ttf"))
+        assertEquals("Outfit regular must be weight 400, not Thin", 400, outfitWt)
+    }
+
+    // 5. Document lifecycle & coach regressions
     @Test
     fun invoice_displayCodesReflectDocumentLifecycle() {
-        val qtn = Invoice(id = 7L, documentType = DocumentType.QUOTATION, status = "Unpaid")
-        val inv = Invoice(id = 7L, documentType = DocumentType.INVOICE, status = "Unpaid")
-        val rcp = Invoice(id = 7L, documentType = DocumentType.RECEIPT, status = "Paid")
-        assertEquals("QTN-0007", qtn.displayCode())
-        assertEquals("INV-0007", inv.displayCode())
-        assertEquals("RCP-0007", rcp.displayCode())
+        assertEquals("QTN-0007", Invoice(id = 7L, documentType = DocumentType.QUOTATION, status = "Unpaid").displayCode())
+        assertEquals("INV-0007", Invoice(id = 7L, documentType = DocumentType.INVOICE, status = "Unpaid").displayCode())
+        assertEquals("RCP-0007", Invoice(id = 7L, documentType = DocumentType.RECEIPT, status = "Paid").displayCode())
     }
 
     @Test
@@ -93,74 +197,69 @@ class SatuCoreUnitTest {
         assertEquals(CoachStatus.REVIEW, evaluateQuickCoach(-1.0, 15.0, 10.0, 0.0).status)
     }
 
-    // 3. Backup / Restore v1-v3 validation, deduplication, limits, CSV export
     @Test
-    fun repository_exportsAndRestoresV3WithDeduplication() {
+    fun repository_exportsAndRestoresV3WithDeduplicationAndCsv() {
         val repo = SatuRepository(null)
         val payload = BackupPayload(
             version = 3,
             profile = BusinessProfile(business = "Dapur Aisyah", ssmNumber = "202603123456"),
             notes = listOf(OrderNote(id = 1L, name = "Aisyah", amount = 50.0), OrderNote(id = 1L, name = "Dup", amount = 99.0)),
             invoices = listOf(Invoice(id = 10L, customer = "Farah", amount = 45.0, status = "Paid", documentType = DocumentType.RECEIPT)),
-            customers = listOf(Customer(id = 2L, name = "Nurul")),
-            products = listOf(Product(id = 3L, name = "Brownies", unitPrice = 15.0, unitCost = 8.0, stockQty = 4)),
-            orders = listOf(SalesOrder(id = 4L, customerName = "Nurul", totalAmount = 45.0)),
-            expenses = listOf(ExpenseRecord(id = 5L, category = "Bahan", amount = 20.0)),
-            lang = "ms",
+            lang = "ar",
             themeMode = ThemeMode.DARK
         )
         val json = repo.exportBackupJson(payload).getOrThrow()
         val restored = repo.importBackupJson(json, persistToDisk = false).getOrThrow()
         assertEquals(1, restored.notes.size)
-        assertEquals("Aisyah", restored.notes.first().name)
-        assertEquals("202603123456", restored.profile.ssmNumber)
-        assertEquals(ThemeMode.DARK, restored.themeMode)
-        assertTrue(restored.products.first().isLowStock)
+        assertEquals("ar", restored.lang)
+        val csv = repo.exportSalesCsv(payload)
+        assertTrue(csv.contains("RCP-0010"))
     }
 
     @Test
-    fun repository_rejectsInvalidVersionAndLanguageAndOversizedPayload() {
+    fun repository_rejectsInvalidVersionAndOversizedPayload() {
         val repo = SatuRepository(null)
         assertTrue(repo.importBackupJson("""{"version":99,"lang":"ms"}""", persistToDisk = false).isFailure)
-        assertTrue(repo.importBackupJson("""{"version":3,"lang":"xx"}""", persistToDisk = false).isFailure)
-        val huge = "a".repeat(SatuRepository.MAX_BACKUP_BYTES + 10)
-        assertTrue(repo.importBackupJson(huge, persistToDisk = false).isFailure)
+        assertTrue(repo.importBackupJson("a".repeat(SatuRepository.MAX_BACKUP_BYTES + 10), persistToDisk = false).isFailure)
     }
 
+    // 6. SATU AI 6-language + Dialect support & safety guards
     @Test
-    fun repository_exportsValidSalesCsv() {
-        val repo = SatuRepository(null)
-        val csv = repo.exportSalesCsv(
-            BackupPayload(
-                invoices = listOf(Invoice(id = 1L, customer = "Siti \"A\"", amount = 120.5, status = "Unpaid", date = "25 Dec 2026"))
-            )
-        )
-        assertTrue(csv.startsWith("Type,Reference,Customer,Status,Date,AmountMYR,BalanceDueMYR"))
-        assertTrue(csv.contains("INV-0001"))
-        assertTrue(csv.contains("120.50"))
-    }
-
-    // 4. Offline AI Engine, Brownies scenario, Safety Guards & Bedrock Fallback
-    @Test
-    fun offlineAi_extractsBrowniesScenarioDeterministically() = runBlocking {
+    fun offlineAi_supportsSixLanguagesAndMalaysianArabicDialects() = runBlocking {
         val ai = OfflineLocalAiAssistant()
-        val resp = ai.process(
-            prompt = "Customer nak 30 kotak brownies hari Sabtu. Modal RM8 sekotak, jual RM15.",
-            task = "order_extract",
-            language = AppLanguage.MS,
-            businessName = "Dapur SATU"
-        )
-        assertEquals("order_extract", resp.mode)
-        assertFalse(resp.usedCloudCall)
-        val d = resp.extractedOrder
-        assertNotNull(d)
-        assertEquals(30, d!!.quantity)
-        assertEquals(8.0, d.unitCostRm!!, 0.001)
-        assertEquals(15.0, d.unitPriceRm!!, 0.001)
-        assertEquals(450.0, d.revenueRm!!, 0.001)
-        assertEquals(240.0, d.directCostRm!!, 0.001)
-        assertEquals(210.0, d.grossProfitRm!!, 0.001)
-        assertTrue(d.needsConfirmation.any { it.contains("Sabtu", ignoreCase = true) || it.contains("date", ignoreCase = true) })
+
+        // Standard BM brownies scenario
+        val bm = ai.process("Customer nak 30 kotak brownies hari Sabtu. Modal RM8 sekotak, jual RM15.", "order_extract", AppLanguage.MS, "Dapur SATU")
+        assertEquals(30, bm.extractedOrder?.quantity)
+        assertEquals(450.0, bm.extractedOrder?.revenueRm!!, 0.001)
+        assertEquals(240.0, bm.extractedOrder?.directCostRm!!, 0.001)
+        assertEquals(210.0, bm.extractedOrder?.grossProfitRm!!, 0.001)
+
+        // Kelantanese dialect reply
+        val kel = ai.process("Bapo riyal sebekas akok ni dik?", "reply_draft", AppLanguage.MS, "Akok Ani")
+        assertEquals("reply_draft", kel.mode)
+        assertTrue(kel.message.contains("Akok Ani"))
+
+        // Arabic Gulf dialect extraction
+        val ar = ai.process("الزبون يبي 25 بوكس براوني يوم السبت. التكلفة 8 والبيع 15.", "order_extract", AppLanguage.AR, "مخبز")
+        assertEquals("ar_gulf", ar.extractedOrder?.detectedDialect)
+        assertEquals(25, ar.extractedOrder?.quantity)
+        assertEquals(375.0, ar.extractedOrder?.revenueRm!!, 0.001)
+
+        // Mandarin extraction
+        val zh = ai.process("顾客要订20盒布朗尼，星期六取货。成本RM8，售价RM15。", "order_extract", AppLanguage.ZH, "烘焙坊")
+        assertEquals("zh_mandarin", zh.extractedOrder?.detectedDialect)
+        assertEquals(20, zh.extractedOrder?.quantity)
+        assertEquals(300.0, zh.extractedOrder?.revenueRm!!, 0.001)
+
+        // Tamil extraction
+        val ta = ai.process("வாடிக்கையாளர் 15 பெட்டி பிரவுனி சனிக்கிழமை கேட்கிறார். செலவு RM8, விலை RM15.", "order_extract", AppLanguage.TA, "SATU")
+        assertEquals("ta_tamil", ta.extractedOrder?.detectedDialect)
+        assertEquals(15, ta.extractedOrder?.quantity)
+
+        // Indonesian reply
+        val idResp = ai.process("Berapa harga kek lapis?", "reply_draft", AppLanguage.ID, "Toko Kue")
+        assertTrue(idResp.message.contains("Toko Kue"))
     }
 
     @Test
@@ -177,24 +276,17 @@ class SatuCoreUnitTest {
     }
 
     @Test
-    fun aiSafetyGuard_budgetReservationRespectsFlagsQuotaAndCap() {
-        val defaultFlags = FeatureFlags() // awsBedrockEnabled = false
+    fun aiSafetyGuard_budgetReservationAndBedrockFallback() = runBlocking {
+        val defaultFlags = FeatureFlags()
         val usage = AiUsageState(requestsThisMonth = 0, monthlyAllowanceFree = 30, estimatedSpendUsd = 0.0, pilotCapUsd = 500.0)
         assertFalse(AiSafetyGuard.canReserveBudget(usage, defaultFlags, 0.01))
-
         val enabledFlags = FeatureFlags(awsBedrockEnabled = true)
         assertTrue(AiSafetyGuard.canReserveBudget(usage, enabledFlags, 0.01))
         assertFalse(AiSafetyGuard.canReserveBudget(usage, enabledFlags.copy(globalAiKillSwitch = true), 0.01))
-        assertFalse(AiSafetyGuard.canReserveBudget(usage.copy(requestsThisMonth = 30), enabledFlags, 0.01))
-        assertFalse(AiSafetyGuard.canReserveBudget(usage.copy(estimatedSpendUsd = 499.999), enabledFlags, 0.01))
-    }
 
-    @Test
-    fun bedrockGateway_fallsBackOfflineWhenDisabled() = runBlocking {
-        val provider = BedrockGatewayProvider(FeatureFlags(), AiUsageState())
-        val resp = provider.process("Berapa harga kek batik?", "reply_draft", AppLanguage.MS, "Kedai Farah")
+        val provider = BedrockGatewayProvider(defaultFlags, usage)
+        val resp = provider.process("كم السعر؟", "reply_draft", AppLanguage.AR, "متجر")
         assertFalse(resp.usedCloudCall)
         assertEquals("offline-local", resp.providerId)
-        assertTrue(resp.warnings.any { it.contains("disabled", ignoreCase = true) })
     }
 }

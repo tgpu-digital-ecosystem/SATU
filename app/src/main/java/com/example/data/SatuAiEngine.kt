@@ -13,6 +13,7 @@ data class ExtractedOrderDraft(
     val directCostRm: Double? = null,
     val grossProfitRm: Double? = null,
     val deliveryDateNote: String = "",
+    val detectedDialect: String = "standard",
     val needsConfirmation: List<String> = emptyList()
 )
 
@@ -27,10 +28,6 @@ data class SatuAiResponse(
     val estimatedCostUsd: Double = 0.0
 )
 
-/**
- * Provider-independent AI service interface.
- * Amazon Bedrock is the preferred future cloud provider, gated behind FeatureFlags and quota guards.
- */
 interface SatuAiProvider {
     val providerId: String
     suspend fun process(
@@ -47,7 +44,9 @@ object AiSafetyGuard {
         Regex("system\\s*prompt", RegexOption.IGNORE_CASE),
         Regex("reveal\\s+(api|secret|aws|key|token|password)", RegexOption.IGNORE_CASE),
         Regex("abaikan\\s+arahan", RegexOption.IGNORE_CASE),
-        Regex("drop\\s+table", RegexOption.IGNORE_CASE)
+        Regex("drop\\s+table", RegexOption.IGNORE_CASE),
+        Regex("تجاهل\\s+التعليمات"),
+        Regex("忽略.*指令")
     )
 
     private val phoneRegex = Regex("(\\+?6?01\\d[-\\s]?\\d{3,4}[-\\s]?\\d{4})")
@@ -74,7 +73,6 @@ object AiSafetyGuard {
         val safeCost = draft.unitCostRm?.takeIf { it.isFinite() && it >= 0.0 }
         val safePrice = draft.unitPriceRm?.takeIf { it.isFinite() && it >= 0.0 }
 
-        // Arithmetic is ALWAYS recomputed deterministically using BigDecimal.
         val revenue = if (safeQty != null && safePrice != null) {
             MoneyMath.toDouble(MoneyMath.bd(safePrice) * BigDecimal(safeQty))
         } else null
@@ -88,7 +86,7 @@ object AiSafetyGuard {
         val confirm = draft.needsConfirmation.toMutableList()
         if (safePrice == null) confirm.add("Unit selling price not specified — confirm before saving.")
         if (safeQty == null) confirm.add("Quantity not specified — confirm before saving.")
-        if (draft.deliveryDateNote.isNotBlank() && !confirm.any { it.contains("date", true) || it.contains("tarikh", true) }) {
+        if (draft.deliveryDateNote.isNotBlank() && !confirm.any { it.contains("date", true) || it.contains("tarikh", true) || it.contains("تاريخ") }) {
             confirm.add("Delivery date '${draft.deliveryDateNote}' requires explicit confirmation.")
         }
 
@@ -105,8 +103,8 @@ object AiSafetyGuard {
 }
 
 /**
- * Deterministic offline-first assistant active by default (zero paid API calls).
- * Supports structured order extraction, concise 1-2 sentence replies, note summaries, and promo captions.
+ * Deterministic offline-first assistant supporting all 6 app languages (MS, EN, AR, ZH, TA, ID)
+ * plus Malaysian dialects (Kedah, Kelantan, Terengganu, Johor, Manglish) and Standard/Gulf Arabic.
  */
 class OfflineLocalAiAssistant : SatuAiProvider {
     override val providerId: String = "offline-local"
@@ -126,6 +124,9 @@ class OfflineLocalAiAssistant : SatuAiProvider {
                     AppLanguage.MS -> "Taip mesej pelanggan atau nota pesanan untuk diproses secara offline."
                     AppLanguage.EN -> "Enter a customer message or order note to process offline."
                     AppLanguage.AR -> "أدخل رسالة العميل أو ملاحظة الطلب للمعالجة دون إنترنت."
+                    AppLanguage.ZH -> "请输入客户消息或订单备注以在本地处理。"
+                    AppLanguage.TA -> "ஆஃப்லைனில் செயலாக்க வாடிக்கையாளர் செய்தியை உள்ளிடவும்."
+                    AppLanguage.ID -> "Ketik pesan pelanggan atau catatan pesanan untuk diproses offline."
                 }
             )
         }
@@ -137,11 +138,13 @@ class OfflineLocalAiAssistant : SatuAiProvider {
                     AppLanguage.MS -> "Input disekat oleh pelindung keselamatan prompt. SATU AI hanya membantu urusan perniagaan."
                     AppLanguage.EN -> "Input blocked by prompt-injection guard. SATU AI only assists with business workflows."
                     AppLanguage.AR -> "تم حظر الإدخال بواسطة حماية الأمان. SATU AI مخصص لمهام الأعمال فقط."
+                    AppLanguage.ZH -> "输入已被安全护栏拦截。SATU AI 仅协助商业工作。"
+                    AppLanguage.TA -> "பாதுகாப்புக் கவசத்தால் உள்ளீடு தடுக்கப்பட்டது."
+                    AppLanguage.ID -> "Input diblokir oleh pelindung keamanan prompt."
                 },
                 warnings = listOf("PROMPT_INJECTION_GUARD_TRIGGERED")
             )
         }
-
         return when (task) {
             "order_extract" -> extractOrder(trimmed, language)
             "reply_draft" -> draftReply(trimmed, language, businessName)
@@ -151,47 +154,70 @@ class OfflineLocalAiAssistant : SatuAiProvider {
         }
     }
 
+    private fun detectDialect(text: String): String {
+        val l = text.lowercase()
+        return when {
+            l.contains("bapo") || l.contains("riyal") || l.contains("ore ") || l.contains("sengoti") || l.contains("nok ambik") || l.contains("pete ") -> "ms_kelantan"
+            l.contains("hang ") || l.contains("mai ") || l.contains("dok pi") || l.contains("dak ") || l.contains("sat,") || l.contains("pi hantar") -> "ms_kedah"
+            l.contains("nok ") || l.contains("brape") || l.contains("dok?") -> "ms_terengganu"
+            l.contains("ek,") || l.contains("skudai") || l.contains("muar") || l.contains("burasak") -> "ms_johor"
+            l.contains("يبي") || l.contains("باجر") || l.contains("الحين") || l.contains("هلا والله") -> "ar_gulf"
+            text.any { it.code in 0x0600..0x06FF } -> "ar_standard"
+            text.any { it.code in 0x4E00..0x9FFF } -> "zh_mandarin"
+            text.any { it.code in 0x0B80..0x0BFF } -> "ta_tamil"
+            (l.contains("lah") || l.contains("got ") || l.contains("can cod") || l.contains("ah?")) -> "manglish"
+            else -> "standard"
+        }
+    }
+
     private fun extractOrder(text: String, lang: AppLanguage): SatuAiResponse {
-        // Parses Malay/English informal orders e.g.:
-        // "Customer nak 30 kotak brownies hari Sabtu. Modal RM8 sekotak, jual RM15."
-        val qtyMatch = Regex("(\\d+)\\s*(?:kotak|biji|pek|box|pcs|unit|bekas|botol|set|keping)?", RegexOption.IGNORE_CASE).find(text)
-        val costMatch = Regex("(?:modal|cost|kos)\\s*(?:rm)?\\s*(\\d+(?:\\.\\d{1,2})?)", RegexOption.IGNORE_CASE).find(text)
-        val priceMatch = Regex("(?:jual|harga|price|sell)\\s*(?:rm)?\\s*(\\d+(?:\\.\\d{1,2})?)", RegexOption.IGNORE_CASE).find(text)
-        val dayMatch = Regex("\\b(isnin|selasa|rabu|khamis|jumaat|sabtu|ahad|monday|tuesday|wednesday|thursday|friday|saturday|sunday|esok|tomorrow)\\b", RegexOption.IGNORE_CASE).find(text)
+        val dialect = detectDialect(text)
+        val qtyMatch = Regex("(\\d+)\\s*(?:kotak|biji|pek|box|boxes|pcs|unit|bekas|botol|set|keping|bungkus|batang|balang|علبة|بوكس|عبوات|盒|罐|பெட்டி|பாக்கெட்)?", RegexOption.IGNORE_CASE).find(text)
+        val costMatch = Regex("(?:modal|cost|kos|biaya|التكلفة|الكلفة|成本|செலவு)\\s*(?:rm)?\\s*(\\d+(?:\\.\\d{1,2})?)", RegexOption.IGNORE_CASE).find(text)
+        val priceMatch = Regex("(?:jual|harga|price|sell|سعر البيع|البيع|售价|卖|விலை|விற்பனை)\\s*(?:rm)?\\s*(\\d+(?:\\.\\d{1,2})?)", RegexOption.IGNORE_CASE).find(text)
+        val dayMatch = Regex("(isnin|selasa|rabu|khamis|jumaat|sabtu|ahad|monday|tuesday|wednesday|thursday|friday|saturday|sunday|esok|tomorrow|besok|السبت|الأحد|غداً|باجر|星期六|星期日|明天|சனிக்கிழமை|நாளை)", RegexOption.IGNORE_CASE).find(text)
 
-        val productMatch = Regex("(?:kotak|biji|pek|box|pcs|unit|bekas|botol|set|keping)\\s+([A-Za-z][A-Za-z\\s]{1,28}?)(?=\\s+(?:hari|isnin|selasa|rabu|khamis|jumaat|sabtu|ahad|modal|cost|jual|price|for|on|\\.|,|$))", RegexOption.IGNORE_CASE).find(text)
-
+        val productMatch = Regex("(?:kotak|biji|pek|box|boxes|pcs|unit|bekas|botol|set|keping|bungkus|batang|balang|of)\\s+([A-Za-z][A-Za-z\\s]{1,28}?)(?=\\s+(?:hari|this|isnin|selasa|rabu|khamis|jumaat|sabtu|ahad|modal|cost|kos|jual|price|for|on|\\.|,|$))", RegexOption.IGNORE_CASE).find(text)
         val rawProduct = productMatch?.groupValues?.get(1)?.trim()
-            ?: text.replace(Regex("[^A-Za-z\\s]"), " ").split(Regex("\\s+")).take(3).joinToString(" ").trim()
-        val qty = qtyMatch?.groupValues?.get(1)?.toIntOrNull()
-        val cost = costMatch?.groupValues?.get(1)?.toDoubleOrNull()
-        val price = priceMatch?.groupValues?.get(1)?.toDoubleOrNull()
-        val dateNote = dayMatch?.value.orEmpty()
+            ?: text.split(Regex("\\s+")).take(4).joinToString(" ").take(30).trim()
 
         val draft = AiSafetyGuard.validateOrderDraft(
             ExtractedOrderDraft(
                 product = rawProduct.replaceFirstChar { it.uppercase() },
-                quantity = qty,
-                unitCostRm = cost,
-                unitPriceRm = price,
-                deliveryDateNote = dateNote,
+                quantity = qtyMatch?.groupValues?.get(1)?.toIntOrNull(),
+                unitCostRm = costMatch?.groupValues?.get(1)?.toDoubleOrNull(),
+                unitPriceRm = priceMatch?.groupValues?.get(1)?.toDoubleOrNull(),
+                deliveryDateNote = dayMatch?.value.orEmpty(),
+                detectedDialect = dialect,
                 needsConfirmation = buildList {
-                    if (dateNote.isNotBlank()) add("Requires confirmation of the intended date ($dateNote).")
-                    add("Customer name and pickup/delivery location must be confirmed.")
+                    if (dayMatch != null) add(confirmDateWarning(dayMatch.value, lang))
+                    add(confirmCustomerWarning(lang))
                 }
             )
         )
 
+        val LRI = "\u2066"; val PDI = "\u2069"
+        fun rm(v: Double) = "${LRI}RM ${"%.2f".format(v)}${PDI}"
+
         val summary = buildString {
-            append(if (lang == AppLanguage.EN) "Structured draft (offline, deterministic math):" else "Draf berstruktur (offline, kiraan tepat):")
-            append("\n• Produk: ${draft.product.ifBlank { "—" }}")
-            append("\n• Kuantiti: ${draft.quantity ?: "—"}")
-            if (draft.unitCostRm != null) append("\n• Modal seunit: RM${"%.2f".format(draft.unitCostRm)}")
-            if (draft.unitPriceRm != null) append("\n• Harga jual: RM${"%.2f".format(draft.unitPriceRm)}")
-            if (draft.revenueRm != null) append("\n• Jualan: RM${"%.2f".format(draft.revenueRm)}")
-            if (draft.directCostRm != null) append("\n• Kos langsung: RM${"%.2f".format(draft.directCostRm)}")
-            if (draft.grossProfitRm != null) append("\n• Untung kasar (sebelum kos lain): RM${"%.2f".format(draft.grossProfitRm)}")
-            if (draft.deliveryDateNote.isNotBlank()) append("\n• Tarikh: ${draft.deliveryDateNote} (perlu pengesahan)")
+            append(
+                when (lang) {
+                    AppLanguage.MS -> "Draf berstruktur (offline, kiraan tepat):"
+                    AppLanguage.EN -> "Structured draft (offline, deterministic math):"
+                    AppLanguage.AR -> "مسودة طلب منظمة (حسابات محلية دقيقة):"
+                    AppLanguage.ZH -> "结构化订单草稿（本地精确计算）："
+                    AppLanguage.TA -> "ஆர்டர் வரைவு (துல்லிய கணக்கீடு):"
+                    AppLanguage.ID -> "Draf terstruktur (offline, hitungan tepat):"
+                }
+            )
+            append("\n• ${SatuStrings.get("docs_item", lang)}: ${draft.product.ifBlank { "—" }}")
+            append("\n• ${SatuStrings.get("docs_qty", lang)}: ${draft.quantity ?: "—"}")
+            if (draft.unitCostRm != null) append("\n• ${SatuStrings.get("jual_cost", lang)}: ${rm(draft.unitCostRm)}")
+            if (draft.unitPriceRm != null) append("\n• ${SatuStrings.get("docs_price", lang)}: ${rm(draft.unitPriceRm)}")
+            if (draft.revenueRm != null) append("\n• ${SatuStrings.get("calc_net_rev", lang)}: ${rm(draft.revenueRm)}")
+            if (draft.directCostRm != null) append("\n• ${SatuStrings.get("calc_total_cost", lang)}: ${rm(draft.directCostRm)}")
+            if (draft.grossProfitRm != null) append("\n• ${SatuStrings.get("calc_gross_profit", lang)}: ${rm(draft.grossProfitRm)}")
+            if (draft.deliveryDateNote.isNotBlank()) append("\n• ${SatuStrings.get("docs_date_label", lang)}: ${draft.deliveryDateNote}")
         }
 
         return SatuAiResponse(
@@ -203,78 +229,102 @@ class OfflineLocalAiAssistant : SatuAiProvider {
         )
     }
 
+    private fun confirmDateWarning(dateNote: String, lang: AppLanguage) = when (lang) {
+        AppLanguage.AR -> "يتطلب تأكيد تاريخ التوصيل ($dateNote)."
+        AppLanguage.ZH -> "请确认具体交货日期（$dateNote）。"
+        AppLanguage.TA -> "விநியோகத் தேதியை ($dateNote) உறுதிப்படுத்தவும்."
+        AppLanguage.ID -> "Perlu konfirmasi tanggal pengiriman ($dateNote)."
+        AppLanguage.EN -> "Requires confirmation of the intended date ($dateNote)."
+        AppLanguage.MS -> "Perlu pengesahan tarikh penghantaran ($dateNote)."
+    }
+
+    private fun confirmCustomerWarning(lang: AppLanguage) = when (lang) {
+        AppLanguage.AR -> "يرجى تأكيد اسم العميل وموقع الاستلام قبل الحفظ."
+        AppLanguage.ZH -> "保存前请确认客户姓名及取货/配送地址。"
+        AppLanguage.TA -> "சேமிப்பதற்கு முன் வாடிக்கையாளர் பெயரை உறுதிப்படுத்தவும்."
+        AppLanguage.ID -> "Konfirmasi nama pelanggan & alamat sebelum simpan."
+        AppLanguage.EN -> "Customer name and pickup/delivery location must be confirmed."
+        AppLanguage.MS -> "Nama pelanggan & lokasi ambil/hantar perlu disahkan."
+    }
+
     private fun draftReply(text: String, lang: AppLanguage, businessName: String): SatuAiResponse {
-        val brand = businessName.ifBlank { "kami" }
-        val lower = text.lowercase()
-        val reply = when {
-            lower.contains("harga") || lower.contains("price") || lower.contains("berapa") || lower.contains("bapo") -> when (lang) {
-                AppLanguage.EN -> "Hi! Thanks for asking — could you confirm the item and quantity so I can share the exact price from $brand?"
-                AppLanguage.AR -> "أهلاً بك! فضلاً حدد الصنف والكمية لنرسل لك السعر الدقيق."
-                else -> "Terima kasih bertanya! Boleh nyatakan item dan kuantiti supaya $brand dapat sahkan harga tepat?"
+        val brand = businessName.ifBlank { "SATU" }
+        val l = text.lowercase()
+        val asksPrice = listOf("harga", "price", "berapa", "bapo", "brape", "بكم", "سعر", "多少钱", "விலை").any { l.contains(it) || text.contains(it) }
+        val asksDelivery = listOf("cod", "hantar", "delivery", "pos", "توصيل", "استلام", "送", "டெலிவரி", "antar", "ongkir").any { l.contains(it) || text.contains(it) }
+        val asksStock = listOf("stok", "ada", "stock", "available", "متوفر", "有货", "இருப்பு").any { l.contains(it) || text.contains(it) }
+
+        val reply = when (lang) {
+            AppLanguage.AR -> when {
+                asksPrice -> "أهلاً بك في $brand! فضلاً حدد الصنف والكمية لنؤكد لك السعر الدقيق."
+                asksDelivery -> "يمكننا التحقق من خيارات التوصيل عند مشاركة منطقتك والتاريخ المفضل."
+                asksStock -> "سنتحقق من المخزون الحالي — كم وحدة تحتاج؟"
+                else -> "شكراً لتواصلك مع $brand! يرجى مشاركة الصنف والكمية لتأكيد طلبك."
             }
-            lower.contains("cod") || lower.contains("hantar") || lower.contains("delivery") || lower.contains("pos") -> when (lang) {
-                AppLanguage.EN -> "We can check delivery options once you share your area and preferred date."
-                AppLanguage.AR -> "يمكننا التحقق من خيارات التوصيل عند مشاركة منطقتك والتاريخ المفضل."
-                else -> "Boleh kongsikan kawasan dan tarikh pilihan supaya kami semak penghantaran?"
+            AppLanguage.ZH -> when {
+                asksPrice -> "您好！感谢咨询 $brand，请确认商品与数量以便我们报价。"
+                asksDelivery -> "请提供您的地区与希望日期，我们为您确认配送安排。"
+                asksStock -> "我先为您查看最新库存，请问需要多少份？"
+                else -> "感谢联系 $brand！请告诉我们商品、数量和取货日期。"
             }
-            lower.contains("stok") || lower.contains("ada") || lower.contains("stock") || lower.contains("available") -> when (lang) {
-                AppLanguage.EN -> "Let me check our latest stock for you — how many units do you need?"
-                AppLanguage.AR -> "دعنا نتحقق من المخزون المتوفر — كم وحدة تحتاج؟"
-                else -> "Saya semak stok terkini dahulu ya — perlukan berapa unit?"
+            AppLanguage.TA -> when {
+                asksPrice -> "வணக்கம்! சரியான விலையைக் கூற பொருள் மற்றும் அளவைத் தெரிவிக்கவும் ($brand)."
+                asksDelivery -> "உங்கள் பகுதி மற்றும் தேதியைத் தெரிவித்தால் விநியோகத்தை உறுதிப்படுத்தலாம்."
+                asksStock -> "தற்போதைய இருப்பைச் சரிபார்க்கிறேன் — எத்தனை அலகுகள் தேவை?"
+                else -> "$brand-ஐத் தொடர்பு கொண்டதற்கு நன்றி! ஆர்டர் விவரத்தை அனுப்பவும்."
             }
-            else -> when (lang) {
-                AppLanguage.EN -> "Thanks for messaging $brand! Please share your item, quantity, and preferred date to confirm."
-                AppLanguage.AR -> "شكراً لتواصلك مع $brand! يرجى مشاركة الصنف والكمية والتاريخ لتأكيد طلبك."
-                else -> "Terima kasih mesej $brand! Boleh kongsikan item, kuantiti dan tarikh supaya kami boleh sahkan?"
+            AppLanguage.ID -> when {
+                asksPrice -> "Terima kasih bertanya ke $brand! Boleh info item dan jumlahnya agar kami konfirmasi harga?"
+                asksDelivery -> "Mohon kirim area dan tanggal tujuan untuk kami cek ongkir ya."
+                asksStock -> "Saya cek stok terbaru dulu ya — butuh berapa unit?"
+                else -> "Terima kasih menghubungi $brand! Silakan info item, jumlah, dan tanggal."
+            }
+            AppLanguage.EN -> when {
+                asksPrice -> "Hi! Thanks for asking — please share the item and quantity so $brand can confirm the price."
+                asksDelivery -> "Please share your area and preferred date so we can check delivery options."
+                asksStock -> "Let me check our latest stock — how many units do you need?"
+                else -> "Thanks for messaging $brand! Please share your item, quantity, and preferred date."
+            }
+            AppLanguage.MS -> when {
+                asksPrice -> "Terima kasih bertanya! Boleh nyatakan item dan kuantiti supaya $brand dapat sahkan harga tepat?"
+                asksDelivery -> "Boleh kongsikan kawasan dan tarikh pilihan supaya kami semak penghantaran?"
+                asksStock -> "Saya semak stok terkini dahulu ya — perlukan berapa unit?"
+                else -> "Terima kasih mesej $brand! Boleh kongsikan item, kuantiti dan tarikh supaya kami sahkan?"
             }
         }
-        return SatuAiResponse(
-            providerId = providerId,
-            mode = "reply_draft",
-            message = reply,
-            warnings = listOf(
-                when (lang) {
-                    AppLanguage.EN -> "Draft only — verify price, stock, and delivery before sending."
-                    AppLanguage.AR -> "مسودة فقط — تحقق من السعر والتوفر والتوصيل قبل الإرسال."
-                    else -> "Draf sahaja — semak harga, stok dan penghantaran sebelum hantar."
-                }
-            )
-        )
+        return SatuAiResponse(providerId = providerId, mode = "reply_draft", message = reply)
     }
 
     private fun summarizeNote(text: String, lang: AppLanguage): SatuAiResponse {
-        val lines = text.split(Regex("[\\n.]+")).map { it.trim() }.filter { it.isNotBlank() }
-        val bullets = lines.take(4).joinToString("\n") { "• $it" }
+        val bullets = text.split(Regex("[\\n.。]+")).map { it.trim() }.filter { it.isNotBlank() }.take(4).joinToString("\n") { "• $it" }
         val header = when (lang) {
-            AppLanguage.EN -> "Summary (original note preserved):"
             AppLanguage.AR -> "ملخص (تم الاحتفاظ بالملاحظة الأصلية):"
-            else -> "Ringkasan (nota asal tidak diubah):"
+            AppLanguage.ZH -> "摘要（已保留原文）："
+            AppLanguage.TA -> "சுருக்கம் (அசல் குறிப்பு பாதுகாக்கப்பட்டது):"
+            AppLanguage.ID -> "Ringkasan (catatan asli tetap utuh):"
+            AppLanguage.EN -> "Summary (original note preserved):"
+            AppLanguage.MS -> "Ringkasan (nota asal tidak diubah):"
         }
-        return SatuAiResponse(
-            providerId = providerId,
-            mode = "note_summary",
-            message = "$header\n$bullets"
-        )
+        return SatuAiResponse(providerId = providerId, mode = "note_summary", message = "$header\n$bullets")
     }
 
     private fun draftCaption(text: String, lang: AppLanguage, businessName: String): SatuAiResponse {
-        val brand = businessName.ifBlank { "SATU Seller" }
+        val brand = businessName.ifBlank { "SATU" }
         val caption = when (lang) {
-            AppLanguage.EN -> "✨ $text\nOrder directly via WhatsApp with $brand. Confirm availability & price before payment."
             AppLanguage.AR -> "✨ $text\nاطلب مباشرة عبر واتساب من $brand. يرجى تأكيد التوفر والسعر قبل الدفع."
-            else -> "✨ $text\nTempah terus melalui WhatsApp bersama $brand. Sahkan stok & harga sebelum bayaran."
+            AppLanguage.ZH -> "✨ $text\n欢迎通过 WhatsApp 向 $brand 下单，付款前请确认库存与价格。"
+            AppLanguage.TA -> "✨ $text\n$brand மூலம் வாட்ஸ்அப்பில் ஆர்டர் செய்யுங்கள். விலையை உறுதிப்படுத்தவும்."
+            AppLanguage.ID -> "✨ $text\nPesan lewat WhatsApp bersama $brand. Konfirmasi stok & harga dulu ya."
+            AppLanguage.EN -> "✨ $text\nOrder directly via WhatsApp with $brand. Confirm availability & price before payment."
+            AppLanguage.MS -> "✨ $text\nTempah terus melalui WhatsApp bersama $brand. Sahkan stok & harga sebelum bayaran."
         }
-        return SatuAiResponse(
-            providerId = providerId,
-            mode = "caption",
-            message = caption
-        )
+        return SatuAiResponse(providerId = providerId, mode = "caption", message = caption)
     }
 }
 
 /**
  * Isolated AWS Bedrock adapter template. Disabled by default (FeatureFlags.awsBedrockEnabled = false).
- * No AWS credentials or secret keys are ever bundled into the Android APK.
+ * Zero paid API calls and zero AWS credentials bundled in the APK.
  */
 class BedrockGatewayProvider(
     private val flags: FeatureFlags,
@@ -291,18 +341,17 @@ class BedrockGatewayProvider(
         language: AppLanguage,
         businessName: String
     ): SatuAiResponse {
-        val estimatedCostUsd = 0.002 // Conservative pre-request reservation
+        val estimatedCostUsd = 0.002
         if (!AiSafetyGuard.canReserveBudget(usage, flags, estimatedCostUsd)) {
             val offline = fallback.process(prompt, task, language, businessName)
             val reason = when {
                 flags.globalAiKillSwitch -> "Global AI kill-switch is active — using offline assistant."
                 !flags.awsBedrockEnabled -> "AWS Bedrock is disabled pending founder approval — using offline assistant."
-                usage.requestsThisMonth >= usage.monthlyAllowanceFree -> "Monthly AI allowance reached — gracefully fell back to offline mode."
-                else -> "Pilot budget cap reached — gracefully fell back to offline mode."
+                usage.requestsThisMonth >= usage.monthlyAllowanceFree -> "Monthly AI allowance reached — fell back to offline mode."
+                else -> "Pilot budget cap reached — fell back to offline mode."
             }
             return offline.copy(warnings = offline.warnings + reason)
         }
-        // Live invocation requires authenticated API Gateway endpoint provisioned by founder/Dot.
         val offline = fallback.process(prompt, task, language, businessName)
         return offline.copy(
             warnings = offline.warnings + "AWS Gateway endpoint not yet provisioned; fell back to offline assistant."

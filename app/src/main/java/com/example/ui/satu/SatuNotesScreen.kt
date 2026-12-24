@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.*
 import com.example.ui.components.*
@@ -48,23 +49,17 @@ fun SatuNotesScreen(
     }
 
     LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .background(cs.background),
+        modifier = modifier.fillMaxSize().background(cs.background),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             ScreenTitle(
-                title = when (language) { AppLanguage.MS -> "Nota"; AppLanguage.EN -> "Notes"; AppLanguage.AR -> "ملاحظات" },
-                subtitle = when (language) {
-                    AppLanguage.MS -> "Kategori, tag, pin, arkib, senarai semak & ringkasan AI tanpa ubah nota asal."
-                    AppLanguage.EN -> "Categories, tags, pin, archive, checklists & AI summaries preserving original notes."
-                    AppLanguage.AR -> "تصنيفات ووسوم وتثبيت وأرشفة وقوائم تحقق وملخصات ذكية دون تغيير الأصل."
-                }
+                title = SatuStrings.get("nav_notes", language),
+                subtitle = SatuStrings.get("notes_subtitle", language)
             )
             SatuField(
-                label = when (language) { AppLanguage.MS -> "Cari nota atau tag"; AppLanguage.EN -> "Search notes or tags"; AppLanguage.AR -> "ابحث في الملاحظات" },
+                label = SatuStrings.get("notes_search", language),
                 value = search,
                 onValueChange = { search = it },
                 modifier = Modifier.testTag("notes_search_input")
@@ -72,7 +67,7 @@ fun SatuNotesScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 SatuPrimaryButton(
-                    text = when (language) { AppLanguage.MS -> "Nota baharu"; AppLanguage.EN -> "New note"; AppLanguage.AR -> "ملاحظة جديدة" },
+                    text = SatuStrings.get("notes_new", language),
                     icon = Icons.Default.Add,
                     onClick = { onAddNote(selectedCategory ?: NoteCategory.ORDER) },
                     modifier = Modifier.weight(1f).testTag("add_note_button")
@@ -80,7 +75,7 @@ fun SatuNotesScreen(
                 FilterChip(
                     selected = showArchived,
                     onClick = { showArchived = !showArchived },
-                    label = { Text(if (showArchived) "Arkib" else "Aktif") },
+                    label = { SatuText(SatuStrings.get(if (showArchived) "action_archived" else "action_active", language)) },
                     modifier = Modifier.heightIn(min = 48.dp).testTag("notes_archive_toggle")
                 )
             }
@@ -90,7 +85,7 @@ fun SatuNotesScreen(
                     FilterChip(
                         selected = selectedCategory == null,
                         onClick = { selectedCategory = null },
-                        label = { Text(when (language) { AppLanguage.MS -> "Semua"; AppLanguage.EN -> "All"; AppLanguage.AR -> "الكل" }) },
+                        label = { SatuText(SatuStrings.get("action_all", language)) },
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
@@ -98,7 +93,7 @@ fun SatuNotesScreen(
                     FilterChip(
                         selected = selectedCategory == cat,
                         onClick = { selectedCategory = cat },
-                        label = { Text(cat.label(language)) },
+                        label = { SatuText(cat.label(language)) },
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
@@ -108,12 +103,8 @@ fun SatuNotesScreen(
         if (filtered.isEmpty()) {
             item {
                 SatuCard {
-                    Text(
-                        text = when (language) {
-                            AppLanguage.MS -> "Tiada nota ditemui. Tekan 'Nota baharu' untuk mula merekod pesanan atau idea."
-                            AppLanguage.EN -> "No notes found. Tap 'New note' to start recording orders or ideas."
-                            AppLanguage.AR -> "لا توجد ملاحظات. اضغط 'ملاحظة جديدة' للبدء."
-                        },
+                    SatuText(
+                        text = SatuStrings.get("notes_empty", language),
                         style = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurfaceVariant)
                     )
                 }
@@ -133,7 +124,6 @@ fun SatuNotesScreen(
                 }
             )
         }
-
         item { Spacer(modifier = Modifier.height(16.dp)) }
     }
 }
@@ -153,122 +143,83 @@ private fun NoteEditorCard(
     var checkInput by remember(note.id) { mutableStateOf("") }
     var expanded by remember(note.id) { mutableStateOf(false) }
 
-    SatuCard(
-        borderColor = if (note.pinned) GoldAccent else cs.outline
-    ) {
+    SatuCard(borderColor = if (note.pinned) GoldAccent else cs.outline) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 StatusPill(text = note.category.label(language))
                 if (note.pinned) {
-                    StatusPill(text = "PIN", containerColor = GoldAccent.copy(alpha = 0.2f), contentColor = GoldAccent)
+                    StatusPill(text = SatuStrings.get("notes_pin_badge", language), containerColor = GoldAccent.copy(alpha = 0.2f), contentColor = GoldAccent)
                 }
             }
             Row {
                 IconButton(onClick = { onUpdate { it.copy(pinned = !it.pinned) } }, modifier = Modifier.testTag("pin_note_${note.id}")) {
-                    Icon(Icons.Default.PushPin, contentDescription = "Pin", tint = if (note.pinned) GoldAccent else cs.onSurfaceVariant)
+                    Icon(Icons.Default.PushPin, contentDescription = SatuStrings.get("notes_pin_badge", language), tint = if (note.pinned) GoldAccent else cs.onSurfaceVariant)
                 }
                 IconButton(onClick = { onUpdate { it.copy(archived = !it.archived) } }, modifier = Modifier.testTag("archive_note_${note.id}")) {
-                    Icon(if (note.archived) Icons.Default.Unarchive else Icons.Default.Archive, contentDescription = "Archive", tint = cs.onSurfaceVariant)
+                    Icon(if (note.archived) Icons.Default.Unarchive else Icons.Default.Archive, contentDescription = SatuStrings.get("action_archived", language), tint = cs.onSurfaceVariant)
                 }
                 IconButton(onClick = { expanded = !expanded }) {
-                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = "Toggle details")
+                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
                 }
             }
         }
 
-        SatuField(
-            label = when (language) { AppLanguage.MS -> "Tajuk / Pelanggan"; AppLanguage.EN -> "Title / Customer"; AppLanguage.AR -> "العنوان / العميل" },
-            value = note.name,
-            onValueChange = { v -> onUpdate { it.copy(name = v) } }
-        )
-        SatuField(
-            label = when (language) { AppLanguage.MS -> "Butiran nota"; AppLanguage.EN -> "Note details"; AppLanguage.AR -> "التفاصيل" },
-            value = note.detail,
-            onValueChange = { v -> onUpdate { it.copy(detail = v) } },
-            singleLine = false
-        )
+        SatuField(SatuStrings.get("notes_title_field", language), note.name, { v -> onUpdate { it.copy(name = v) } })
+        SatuField(SatuStrings.get("notes_detail_field", language), note.detail, { v -> onUpdate { it.copy(detail = v) } }, singleLine = false)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            SatuField(
-                label = "RM",
-                value = amountText,
-                onValueChange = { v ->
-                    amountText = v
-                    onUpdate { it.copy(amount = MoneyMath.toDouble(MoneyMath.bd(v))) }
-                },
-                keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
-                modifier = Modifier.weight(1f)
-            )
-            SatuField(
-                label = when (language) { AppLanguage.MS -> "Peringatan"; AppLanguage.EN -> "Reminder"; AppLanguage.AR -> "تذكير" },
-                value = note.reminderLabel,
-                onValueChange = { v -> onUpdate { it.copy(reminderLabel = v) } },
-                placeholder = "Sabtu 9AM",
-                modifier = Modifier.weight(1f)
-            )
+            SatuField("RM", amountText, { v -> amountText = v; onUpdate { it.copy(amount = MoneyMath.toDouble(MoneyMath.bd(v))) } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
+            SatuField(SatuStrings.get("notes_reminder_field", language), note.reminderLabel, { v -> onUpdate { it.copy(reminderLabel = v) } }, modifier = Modifier.weight(1f))
         }
 
         if (expanded) {
-            SatuField(
-                label = when (language) { AppLanguage.MS -> "Telefon"; AppLanguage.EN -> "Phone"; AppLanguage.AR -> "الهاتف" },
-                value = note.phone,
-                onValueChange = { v -> onUpdate { it.copy(phone = v) } },
-                keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone
-            )
-            // Category selector
+            SatuField(SatuStrings.get("notes_phone_field", language), note.phone, { v -> onUpdate { it.copy(phone = v) } }, keyboardType = KeyboardType.Phone)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(NoteCategory.entries) { cat ->
                     FilterChip(
                         selected = note.category == cat,
                         onClick = { onUpdate { it.copy(category = cat) } },
-                        label = { Text(cat.label(language)) },
+                        label = { SatuText(cat.label(language)) },
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
             }
-            // Tags
             if (note.tags.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(note.tags) { tag ->
                         AssistChip(
                             onClick = { onUpdate { it.copy(tags = it.tags - tag) } },
-                            label = { Text("#$tag ×") },
+                            label = { SatuText("#$tag ×") },
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SatuField(label = "Tag", value = tagInput, onValueChange = { tagInput = it }, modifier = Modifier.weight(1f))
+                SatuField(SatuStrings.get("notes_tag_field", language), tagInput, { tagInput = it }, modifier = Modifier.weight(1f))
                 FilledTonalButton(
                     onClick = {
                         val cleaned = tagInput.trim().removePrefix("#")
-                        if (cleaned.isNotBlank() && cleaned !in note.tags) {
-                            onUpdate { it.copy(tags = it.tags + cleaned) }
-                        }
+                        if (cleaned.isNotBlank() && cleaned !in note.tags) onUpdate { it.copy(tags = it.tags + cleaned) }
                         tagInput = ""
                     },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text("+") }
             }
-            // Checklist items
-            Text("Checklist", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+            SatuText(NoteCategory.CHECKLIST.label(language), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
             note.checklist.forEach { entry ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Checkbox(
-                        checked = entry.done,
-                        onCheckedChange = { checked ->
-                            onUpdate { n -> n.copy(checklist = n.checklist.map { if (it.id == entry.id) it.copy(done = checked) else it }) }
-                        }
-                    )
-                    Text(entry.text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    IconButton(onClick = {
-                        onUpdate { n -> n.copy(checklist = n.checklist.filterNot { it.id == entry.id }) }
-                    }) { Icon(Icons.Default.Close, contentDescription = "Remove item") }
+                    Checkbox(checked = entry.done, onCheckedChange = { checked ->
+                        onUpdate { n -> n.copy(checklist = n.checklist.map { if (it.id == entry.id) it.copy(done = checked) else it }) }
+                    })
+                    SatuText(entry.text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    IconButton(onClick = { onUpdate { n -> n.copy(checklist = n.checklist.filterNot { it.id == entry.id }) } }) {
+                        Icon(Icons.Default.Close, contentDescription = SatuStrings.get("action_delete", language))
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SatuField(label = "Item semak", value = checkInput, onValueChange = { checkInput = it }, modifier = Modifier.weight(1f))
+                SatuField(SatuStrings.get("notes_checklist_item", language), checkInput, { checkInput = it }, modifier = Modifier.weight(1f))
                 FilledTonalButton(
                     onClick = {
                         if (checkInput.isNotBlank()) {
@@ -282,15 +233,12 @@ private fun NoteEditorCard(
         }
 
         if (note.amount > 0) {
-            Text(
-                text = Formatters.money(note.amount),
-                style = MaterialTheme.typography.titleMedium.copy(color = cs.primary, fontWeight = FontWeight.Bold)
-            )
+            SatuText(Formatters.money(note.amount), style = MaterialTheme.typography.titleMedium.copy(color = cs.primary, fontWeight = FontWeight.Bold))
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             SatuSecondaryButton(
-                text = when (language) { AppLanguage.MS -> "Ke Invoice"; AppLanguage.EN -> "To Invoice"; AppLanguage.AR -> "لفاتورة" },
+                text = SatuStrings.get("notes_to_invoice", language),
                 icon = Icons.Default.Receipt,
                 onClick = onCreateInvoice,
                 modifier = Modifier.weight(1f).testTag("note_to_invoice_${note.id}")
@@ -299,13 +247,10 @@ private fun NoteEditorCard(
                 onClick = onAiAnalyze,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("note_ai_summary_${note.id}")
             ) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = "AI Summarize", tint = GoldAccent)
+                Icon(Icons.Default.AutoAwesome, contentDescription = SatuStrings.get("nav_ai", language), tint = GoldAccent)
             }
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.testTag("delete_note_${note.id}")
-            ) {
-                Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", tint = DangerRed)
+            IconButton(onClick = onDelete, modifier = Modifier.testTag("delete_note_${note.id}")) {
+                Icon(Icons.Default.DeleteOutline, contentDescription = SatuStrings.get("action_delete", language), tint = DangerRed)
             }
         }
     }

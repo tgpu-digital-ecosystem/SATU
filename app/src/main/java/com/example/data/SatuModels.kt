@@ -3,17 +3,25 @@ package com.example.data
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class AppLanguage(val code: String, val shortLabel: String, val displayName: String, val ready: Boolean = true) {
-    MS("ms", "BM", "Bahasa Melayu", true),
-    EN("en", "EN", "English", true),
-    AR("ar", "العربية", "العربية", true);
+enum class AppLanguage(
+    val code: String,
+    val shortLabel: String,
+    val displayName: String,
+    val bcp47: String
+) {
+    MS("ms", "BM", "Bahasa Melayu", "ms-MY"),
+    EN("en", "EN", "English", "en-MY"),
+    AR("ar", "العربية", "العربية", "ar"),
+    ZH("zh", "中文", "简体中文", "zh-Hans"),
+    TA("ta", "தமிழ்", "தமிழ்", "ta-MY"),
+    ID("id", "ID", "Bahasa Indonesia", "id-ID");
 
     val isRtl: Boolean get() = this == AR
 
     companion object {
-        val plannedLanguages = listOf("中文 (Mandarin) — Planned", "தமிழ் (Tamil) — Planned", "Bahasa Indonesia — Planned")
+        val supportedCodes: Set<String> = entries.map { it.code }.toSet()
         fun fromCode(code: String?): AppLanguage =
-            entries.firstOrNull { it.code == code } ?: MS
+            entries.firstOrNull { it.code == code?.lowercase() } ?: MS
     }
 }
 
@@ -31,19 +39,15 @@ data class BusinessProfile(
 )
 
 @Serializable
-enum class NoteCategory(val labelMs: String, val labelEn: String, val labelAr: String) {
-    BUSINESS("Perniagaan", "Business", "الأعمال"),
-    CUSTOMER("Pelanggan", "Customer", "العميل"),
-    PRODUCT_IDEA("Idea Produk", "Product Idea", "فكرة منتج"),
-    TASK("Tugasan", "Task", "مهمة"),
-    CHECKLIST("Senarai Semak", "Checklist", "قائمة تحقق"),
-    ORDER("Pesanan", "Order", "طلب");
+enum class NoteCategory(val key: String) {
+    BUSINESS("cat_business"),
+    CUSTOMER("cat_customer"),
+    PRODUCT_IDEA("cat_product_idea"),
+    TASK("cat_task"),
+    CHECKLIST("cat_checklist"),
+    ORDER("cat_order");
 
-    fun label(lang: AppLanguage) = when (lang) {
-        AppLanguage.MS -> labelMs
-        AppLanguage.EN -> labelEn
-        AppLanguage.AR -> labelAr
-    }
+    fun label(lang: AppLanguage): String = SatuStrings.get(key, lang)
 }
 
 @Serializable
@@ -79,16 +83,12 @@ data class InvoiceLineItem(
 )
 
 @Serializable
-enum class DocumentType(val prefix: String, val labelMs: String, val labelEn: String, val labelAr: String) {
-    QUOTATION("QTN", "SEBUT HARGA", "QUOTATION", "عرض سعر"),
-    INVOICE("INV", "INVOICE", "INVOICE", "فاتورة"),
-    RECEIPT("RCP", "RESIT", "RECEIPT", "إيصال");
+enum class DocumentType(val prefix: String, val key: String) {
+    QUOTATION("QTN", "doc_type_qtn"),
+    INVOICE("INV", "doc_type_inv"),
+    RECEIPT("RCP", "doc_type_rcp");
 
-    fun label(lang: AppLanguage) = when (lang) {
-        AppLanguage.MS -> labelMs
-        AppLanguage.EN -> labelEn
-        AppLanguage.AR -> labelAr
-    }
+    fun label(lang: AppLanguage): String = SatuStrings.get(key, lang)
 }
 
 @Serializable
@@ -128,7 +128,7 @@ data class Invoice(
         else listOf(
             InvoiceLineItem(
                 id = 1L,
-                description = description.ifBlank { "Pesanan pelanggan" },
+                description = description.ifBlank { "Item" },
                 qty = if (qty > 0) qty else 1.0,
                 unitPrice = if (unitPrice > 0) unitPrice else amount
             )
@@ -167,20 +167,16 @@ data class Product(
 }
 
 @Serializable
-enum class OrderStatus(val labelMs: String, val labelEn: String, val labelAr: String) {
-    DRAFT("Draf", "Draft", "مسودة"),
-    CONFIRMED("Disahkan", "Confirmed", "مؤكد"),
-    PREPARING("Disediakan", "Preparing", "قيد التجهيز"),
-    READY("Sedia", "Ready", "جاهز"),
-    DELIVERED("Dihantar", "Delivered", "تم التوصيل"),
-    COMPLETED("Selesai", "Completed", "مكتمل"),
-    CANCELLED("Dibatalkan", "Cancelled", "ملغى");
+enum class OrderStatus(val key: String) {
+    DRAFT("status_draft"),
+    CONFIRMED("status_confirmed"),
+    PREPARING("status_preparing"),
+    READY("status_ready"),
+    DELIVERED("status_delivered"),
+    COMPLETED("status_completed"),
+    CANCELLED("status_cancelled");
 
-    fun label(lang: AppLanguage) = when (lang) {
-        AppLanguage.MS -> labelMs
-        AppLanguage.EN -> labelEn
-        AppLanguage.AR -> labelAr
-    }
+    fun label(lang: AppLanguage): String = SatuStrings.get(key, lang)
 }
 
 @Serializable
@@ -241,7 +237,7 @@ data class BackupPayload(
     val themeMode: ThemeMode = ThemeMode.LIGHT
 )
 
-// Calculator Coach (deterministic rule-based helper)
+// Calculator Coach (deterministic rule-based helper across all 6 languages)
 enum class CoachStatus { REVIEW, LOSS, BREAK_EVEN, PROFIT }
 
 data class QuickCoachResult(
@@ -249,13 +245,12 @@ data class QuickCoachResult(
     val breakEvenPerUnit: Double,
     val extraPerUnit: Double,
     val afterCostPerUnit: Double,
-    val explanationMs: String,
-    val explanationEn: String,
-    val explanationAr: String,
-    val cautionMs: String,
-    val cautionEn: String,
-    val cautionAr: String
-)
+    val explanationKey: String,
+    val cautionKey: String
+) {
+    fun explanation(lang: AppLanguage): String = SatuStrings.get(explanationKey, lang)
+    fun caution(lang: AppLanguage): String = SatuStrings.get(cautionKey, lang)
+}
 
 fun evaluateQuickCoach(cost: Double, price: Double, quantity: Double, extra: Double): QuickCoachResult {
     val nums = listOf(cost, price, quantity, extra)
@@ -265,12 +260,8 @@ fun evaluateQuickCoach(cost: Double, price: Double, quantity: Double, extra: Dou
             breakEvenPerUnit = 0.0,
             extraPerUnit = 0.0,
             afterCostPerUnit = 0.0,
-            explanationMs = "Masukkan kos, harga, kuantiti dan kos tambahan yang sah. Kuantiti mesti lebih daripada sifar.",
-            explanationEn = "Enter valid non-negative costs and prices, with a quantity above zero.",
-            explanationAr = "أدخل تكلفة وسعراً وكمية صالحة. يجب أن تكون الكمية أكبر من صفر.",
-            cautionMs = "Kiraan ini panduan kasar. Semak semua kos sebenar dahulu.",
-            cautionEn = "These are rough estimates. Confirm all actual costs first.",
-            cautionAr = "إرشادات آلية مبنية على الأرقام المدخلة فقط؛ وليست نصيحة مالية أو ضريبية أو محاسبية."
+            explanationKey = "coach_review",
+            cautionKey = "coach_caution"
         )
     }
     val calc = MoneyMath.calculate(
@@ -290,31 +281,17 @@ fun evaluateQuickCoach(cost: Double, price: Double, quantity: Double, extra: Dou
         total < 0.0 -> CoachStatus.LOSS
         else -> CoachStatus.PROFIT
     }
-    val explanationMs = when (status) {
-        CoachStatus.LOSS -> "Anggaran jualan belum menampung modal dan kos tambahan. Semak kos dan harga sebelum keluarkan dokumen."
-        CoachStatus.BREAK_EVEN -> "Anggaran jualan hampir pada titik pulang modal; belum mengambil kira kos yang tidak dimasukkan."
-        else -> "Anggaran jualan melebihi kos yang diisi. Asingkan juga wang untuk kos yang belum direkodkan."
-    }
-    val explanationEn = when (status) {
-        CoachStatus.LOSS -> "The estimated sale does not cover entered costs. Review pricing and costs before preparing documents."
-        CoachStatus.BREAK_EVEN -> "The estimate is near break-even; unentered expenses are not included."
-        else -> "The estimated sale covers the entered costs. Allow for other expenses not recorded."
-    }
-    val explanationAr = when (status) {
-        CoachStatus.LOSS -> "المبيعات المقدّرة لا تغطي التكاليف المدخلة. راجع الأسعار والتكاليف قبل إعداد المستندات."
-        CoachStatus.BREAK_EVEN -> "التقدير قريب من نقطة التعادل، ولا يشمل النفقات غير المدخلة."
-        else -> "المبيعات المقدّرة تغطي التكاليف المدخلة. ضع في الحسبان النفقات الأخرى غير المسجلة."
+    val explanationKey = when (status) {
+        CoachStatus.LOSS -> "coach_loss"
+        CoachStatus.BREAK_EVEN -> "coach_breakeven"
+        else -> "coach_profit"
     }
     return QuickCoachResult(
         status = status,
         breakEvenPerUnit = MoneyMath.toDouble(MoneyMath.bd(breakEvenPerUnit)),
         extraPerUnit = MoneyMath.toDouble(MoneyMath.bd(extraPerUnit)),
         afterCostPerUnit = MoneyMath.toDouble(MoneyMath.bd(afterCostPerUnit)),
-        explanationMs = explanationMs,
-        explanationEn = explanationEn,
-        explanationAr = explanationAr,
-        cautionMs = "Panduan automatik berdasarkan angka di atas sahaja; bukan nasihat kewangan, cukai atau perakaunan. Tiada data pelanggan dihantar.",
-        cautionEn = "Automatic guidance based only on the numbers above; not financial, tax or accounting advice. No customer details are transmitted.",
-        cautionAr = "إرشادات آلية مبنية على الأرقام المدخلة فقط؛ وليست نصيحة مالية أو ضريبية أو محاسبية. لا تُرسل بيانات العملاء."
+        explanationKey = explanationKey,
+        cautionKey = "coach_caution"
     )
 }

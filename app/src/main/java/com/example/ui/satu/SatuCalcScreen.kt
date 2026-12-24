@@ -35,184 +35,88 @@ fun SatuCalcScreen(
     val b = calc.breakdown
     val coach = calc.coach
 
-    var expCategory by remember { mutableStateOf("Bahan") }
+    var expCategory by remember { mutableStateOf("") }
     var expDesc by remember { mutableStateOf("") }
     var expAmount by remember { mutableStateOf("") }
-
     val totalExpenses = remember(expenses) { expenses.sumOf { it.amount } }
 
     LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .background(cs.background),
+        modifier = modifier.fillMaxSize().background(cs.background),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             ScreenTitle(
-                title = when (language) { AppLanguage.MS -> "Kira"; AppLanguage.EN -> "Calculate"; AppLanguage.AR -> "الحاسبة" },
-                subtitle = when (language) {
-                    AppLanguage.MS -> "Kiraan BigDecimal tepat: modal, bungkusan, penghantaran, margin vs markup & titik pulang modal."
-                    AppLanguage.EN -> "Decimal-safe BigDecimal costing: ingredients, packaging, delivery, margin vs markup & break-even."
-                    AppLanguage.AR -> "حساب دقيق للتكلفة والربح والهامش ونقطة التعادل."
-                }
+                title = SatuStrings.get("nav_calc", language),
+                subtitle = SatuStrings.get("calc_subtitle", language)
             )
         }
 
-        // Inputs Card
         item {
             SatuCard {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    SatuField(
-                        label = when (language) { AppLanguage.MS -> "Bahan / unit (RM)"; AppLanguage.EN -> "Ingredient / unit"; AppLanguage.AR -> "المواد / وحدة" },
-                        value = calc.ingredientText,
-                        onValueChange = { v -> onUpdateCalc { it.copy(ingredientText = v) } },
-                        keyboardType = KeyboardType.Decimal,
-                        modifier = Modifier.weight(1f).testTag("calc_ingredient_input")
-                    )
-                    SatuField(
-                        label = when (language) { AppLanguage.MS -> "Bungkusan / unit"; AppLanguage.EN -> "Packaging / unit"; AppLanguage.AR -> "التغليف / وحدة" },
-                        value = calc.packagingText,
-                        onValueChange = { v -> onUpdateCalc { it.copy(packagingText = v) } },
-                        keyboardType = KeyboardType.Decimal,
-                        modifier = Modifier.weight(1f).testTag("calc_packaging_input")
-                    )
+                    SatuField(SatuStrings.get("calc_ingredient", language), calc.ingredientText, { v -> onUpdateCalc { it.copy(ingredientText = v) } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f).testTag("calc_ingredient_input"))
+                    SatuField(SatuStrings.get("calc_packaging", language), calc.packagingText, { v -> onUpdateCalc { it.copy(packagingText = v) } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f).testTag("calc_packaging_input"))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    SatuField(
-                        label = when (language) { AppLanguage.MS -> "Harga jual / unit"; AppLanguage.EN -> "Selling price / unit"; AppLanguage.AR -> "سعر البيع" },
-                        value = calc.priceText,
-                        onValueChange = { v -> onUpdateCalc { it.copy(priceText = v) } },
-                        keyboardType = KeyboardType.Decimal,
-                        modifier = Modifier.weight(1f).testTag("calc_price_input")
-                    )
-                    SatuField(
-                        label = when (language) { AppLanguage.MS -> "Kuantiti"; AppLanguage.EN -> "Quantity"; AppLanguage.AR -> "الكمية" },
-                        value = calc.qtyText,
-                        onValueChange = { v -> onUpdateCalc { it.copy(qtyText = v) } },
-                        keyboardType = KeyboardType.Number,
-                        modifier = Modifier.weight(1f).testTag("calc_qty_input")
-                    )
+                    SatuField(SatuStrings.get("calc_price", language), calc.priceText, { v -> onUpdateCalc { it.copy(priceText = v) } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f).testTag("calc_price_input"))
+                    SatuField(SatuStrings.get("calc_qty", language), calc.qtyText, { v -> onUpdateCalc { it.copy(qtyText = v) } }, keyboardType = KeyboardType.Number, modifier = Modifier.weight(1f).testTag("calc_qty_input"))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    SatuField(
-                        label = when (language) { AppLanguage.MS -> "Penghantaran (RM)"; AppLanguage.EN -> "Delivery (RM)"; AppLanguage.AR -> "التوصيل" },
-                        value = calc.deliveryText,
-                        onValueChange = { v -> onUpdateCalc { it.copy(deliveryText = v) } },
-                        keyboardType = KeyboardType.Decimal,
-                        modifier = Modifier.weight(1f)
-                    )
-                    SatuField(
-                        label = when (language) { AppLanguage.MS -> "Kos tetap lain"; AppLanguage.EN -> "Extra fixed cost"; AppLanguage.AR -> "تكاليف أخرى" },
-                        value = calc.extraText,
-                        onValueChange = { v -> onUpdateCalc { it.copy(extraText = v) } },
-                        keyboardType = KeyboardType.Decimal,
-                        modifier = Modifier.weight(1f)
-                    )
+                    SatuField(SatuStrings.get("calc_delivery", language), calc.deliveryText, { v -> onUpdateCalc { it.copy(deliveryText = v) } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
+                    SatuField(SatuStrings.get("calc_extra", language), calc.extraText, { v -> onUpdateCalc { it.copy(extraText = v) } }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
                 }
-                SatuField(
-                    label = when (language) { AppLanguage.MS -> "Diskaun keseluruhan (RM)"; AppLanguage.EN -> "Total discount (RM)"; AppLanguage.AR -> "الخصم" },
-                    value = calc.discountText,
-                    onValueChange = { v -> onUpdateCalc { it.copy(discountText = v) } },
-                    keyboardType = KeyboardType.Decimal
-                )
+                SatuField(SatuStrings.get("calc_discount", language), calc.discountText, { v -> onUpdateCalc { it.copy(discountText = v) } }, keyboardType = KeyboardType.Decimal)
             }
         }
 
-        // Breakdown Results Card
         item {
             val isProfit = b.netProfitEstimate.toDouble() >= 0.0
             SatuCard(containerColor = if (isProfit) cs.primaryContainer else cs.errorContainer) {
-                ResultRow(
-                    when (language) { AppLanguage.MS -> "Jualan bersih"; AppLanguage.EN -> "Net revenue"; AppLanguage.AR -> "صافي المبيعات" },
-                    Formatters.money(b.netRevenue.toDouble())
-                )
-                ResultRow(
-                    when (language) { AppLanguage.MS -> "Jumlah kos (termasuk tetap)"; AppLanguage.EN -> "Total cost (incl. fixed)"; AppLanguage.AR -> "إجمالي التكلفة" },
-                    Formatters.money(b.totalDirectCost.toDouble())
-                )
-                ResultRow(
-                    when (language) { AppLanguage.MS -> "Untung kasar (sebelum kos tetap)"; AppLanguage.EN -> "Gross profit"; AppLanguage.AR -> "إجمالي الربح" },
-                    Formatters.money(b.grossProfit.toDouble())
-                )
+                CalcResultRow(SatuStrings.get("calc_net_rev", language), Formatters.money(b.netRevenue.toDouble()))
+                CalcResultRow(SatuStrings.get("calc_total_cost", language), Formatters.money(b.totalDirectCost.toDouble()))
+                CalcResultRow(SatuStrings.get("calc_gross_profit", language), Formatters.money(b.grossProfit.toDouble()))
                 HorizontalDivider(color = cs.outline)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(
-                        when (language) { AppLanguage.MS -> "Anggaran untung bersih"; AppLanguage.EN -> "Net profit estimate"; AppLanguage.AR -> "صافي الربح التقديري" },
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                    )
-                    Text(
-                        Formatters.money(b.netProfitEstimate.toDouble()),
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            color = if (isProfit) cs.primary else DangerRed,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    SatuText(SatuStrings.get("calc_net_profit", language), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), modifier = Modifier.weight(1f))
+                    SatuText(Formatters.money(b.netProfitEstimate.toDouble()), style = MaterialTheme.typography.headlineSmall.copy(color = if (isProfit) cs.primary else DangerRed, fontWeight = FontWeight.Bold))
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    StatusPill(text = "Margin: ${b.grossMarginPercent}%")
-                    StatusPill(text = "Markup: ${b.markupPercent}%", containerColor = GoldAccent.copy(alpha = 0.2f), contentColor = GoldText)
-                    if (b.breakEvenUnits > 0) {
-                        StatusPill(text = "BEP: ${b.breakEvenUnits} unit")
-                    }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusPill("${SatuStrings.get("calc_margin", language)}: ${b.grossMarginPercent}%")
+                    StatusPill("${SatuStrings.get("calc_markup", language)}: ${b.markupPercent}%", GoldSoft, GoldText)
+                    if (b.breakEvenUnits > 0) StatusPill("${SatuStrings.get("calc_bep", language)}: ${b.breakEvenUnits}")
                 }
-                Spacer(modifier = Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    SatuPrimaryButton(
-                        text = when (language) { AppLanguage.MS -> "Buat Invoice"; AppLanguage.EN -> "Create Invoice"; AppLanguage.AR -> "إنشاء فاتورة" },
-                        icon = Icons.Default.Receipt,
-                        onClick = { onCreateDoc(DocumentType.INVOICE) },
-                        modifier = Modifier.weight(1f).testTag("calc_create_invoice_button")
-                    )
-                    SatuSecondaryButton(
-                        text = when (language) { AppLanguage.MS -> "Sebut Harga"; AppLanguage.EN -> "Quotation"; AppLanguage.AR -> "عرض سعر" },
-                        containerColor = cs.surface,
-                        contentColor = cs.primary,
-                        onClick = { onCreateDoc(DocumentType.QUOTATION) },
-                        modifier = Modifier.weight(1f).testTag("calc_create_qtn_button")
-                    )
+                    SatuPrimaryButton(SatuStrings.get("calc_create_inv", language), icon = Icons.Default.Receipt, onClick = { onCreateDoc(DocumentType.INVOICE) }, modifier = Modifier.weight(1f).testTag("calc_create_invoice_button"))
+                    SatuSecondaryButton(SatuStrings.get("calc_create_qtn", language), containerColor = cs.surface, contentColor = cs.primary, onClick = { onCreateDoc(DocumentType.QUOTATION) }, modifier = Modifier.weight(1f).testTag("calc_create_qtn_button"))
                 }
             }
         }
 
-        // Deterministic Business Coach
         item {
             SatuCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Lightbulb, contentDescription = null, tint = GoldAccent)
-                    Text(
-                        when (language) { AppLanguage.MS -> "Panduan Kira Pintar"; AppLanguage.EN -> "Smart Cost Coach"; AppLanguage.AR -> "مرشد التكلفة" },
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    SatuText(SatuStrings.get("calc_coach_title", language), style = MaterialTheme.typography.titleMedium)
                 }
-                Text(
-                    when (language) { AppLanguage.MS -> coach.explanationMs; AppLanguage.EN -> coach.explanationEn; AppLanguage.AR -> coach.explanationAr },
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    when (language) { AppLanguage.MS -> coach.cautionMs; AppLanguage.EN -> coach.cautionEn; AppLanguage.AR -> coach.cautionAr },
-                    style = MaterialTheme.typography.bodySmall.copy(color = cs.onSurfaceVariant)
-                )
+                SatuText(coach.explanation(language), style = MaterialTheme.typography.bodyMedium)
+                SatuText(coach.caution(language), style = MaterialTheme.typography.bodySmall.copy(color = cs.onSurfaceVariant))
             }
         }
 
-        // Expense Ledger & Simple Cash-Flow
         item {
             SatuCard {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        when (language) { AppLanguage.MS -> "Lejar Perbelanjaan"; AppLanguage.EN -> "Expense Ledger"; AppLanguage.AR -> "سجل المصروفات" },
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    StatusPill(text = Formatters.money(totalExpenses), containerColor = DangerSoft, contentColor = DangerRed)
+                    SatuText(SatuStrings.get("calc_expense_title", language), style = MaterialTheme.typography.titleMedium)
+                    StatusPill(Formatters.money(totalExpenses), DangerSoft, DangerRed)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SatuField(label = "Kategori", value = expCategory, onValueChange = { expCategory = it }, modifier = Modifier.weight(1f))
-                    SatuField(label = "RM", value = expAmount, onValueChange = { expAmount = it }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(0.8f))
+                    SatuField(SatuStrings.get("calc_expense_cat", language), expCategory, { expCategory = it }, modifier = Modifier.weight(1f))
+                    SatuField("RM", expAmount, { expAmount = it }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(0.8f))
                 }
-                SatuField(label = "Penerangan", value = expDesc, onValueChange = { expDesc = it })
+                SatuField(SatuStrings.get("calc_expense_desc", language), expDesc, { expDesc = it })
                 SatuPrimaryButton(
-                    text = when (language) { AppLanguage.MS -> "Tambah Perbelanjaan"; AppLanguage.EN -> "Add Expense"; AppLanguage.AR -> "إضافة مصروف" },
+                    text = SatuStrings.get("calc_expense_add", language),
                     icon = Icons.Default.Add,
                     onClick = {
                         val amt = MoneyMath.toDouble(MoneyMath.bd(expAmount))
@@ -230,25 +134,24 @@ fun SatuCalcScreen(
             SatuCard {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(exp.description.ifBlank { exp.category }, style = MaterialTheme.typography.titleMedium)
-                        Text("${exp.category} · ${exp.dateLabel}", style = MaterialTheme.typography.bodySmall.copy(color = cs.onSurfaceVariant))
+                        SatuText(exp.description.ifBlank { exp.category }, style = MaterialTheme.typography.titleMedium)
+                        SatuText("${exp.category} · ${exp.dateLabel}", style = MaterialTheme.typography.bodySmall.copy(color = cs.onSurfaceVariant))
                     }
-                    Text(Formatters.money(exp.amount), style = MaterialTheme.typography.titleMedium.copy(color = DangerRed, fontWeight = FontWeight.Bold))
+                    SatuText(Formatters.money(exp.amount), style = MaterialTheme.typography.titleMedium.copy(color = DangerRed, fontWeight = FontWeight.Bold))
                     IconButton(onClick = { onDeleteExpense(exp.id) }) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = "Delete expense", tint = DangerRed)
+                        Icon(Icons.Default.DeleteOutline, contentDescription = SatuStrings.get("action_delete", language), tint = DangerRed)
                     }
                 }
             }
         }
-
         item { Spacer(modifier = Modifier.height(16.dp)) }
     }
 }
 
 @Composable
-private fun ResultRow(label: String, value: String) {
+private fun CalcResultRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
-        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+        SatuText(label, style = MaterialTheme.typography.bodyMedium)
+        SatuText(value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
     }
 }

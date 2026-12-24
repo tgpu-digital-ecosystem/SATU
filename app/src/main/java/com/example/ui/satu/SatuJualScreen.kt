@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -45,7 +46,6 @@ fun SatuJualScreen(
     var tab by remember { mutableIntStateOf(0) }
     var pendingStatusChange by remember { mutableStateOf<Pair<SalesOrder, OrderStatus>?>(null) }
 
-    // Form state
     var oCust by remember { mutableStateOf("") }
     var oPhone by remember { mutableStateOf("") }
     var oItem by remember { mutableStateOf("") }
@@ -67,44 +67,35 @@ fun SatuJualScreen(
     pendingStatusChange?.let { (order, newStatus) ->
         AlertDialog(
             onDismissRequest = { pendingStatusChange = null },
-            title = { Text("Sahkan perubahan status?") },
-            text = { Text("Tukar pesanan #${order.id} (${order.customerName}) kepada '${newStatus.label(language)}'?") },
+            title = { SatuText(SatuStrings.get("jual_status_confirm_title", language)) },
+            text = { SatuText("#${order.id} (${order.customerName}) → ${newStatus.label(language)}") },
             confirmButton = {
                 TextButton(
-                    onClick = {
-                        onUpdateOrderStatus(order.id, newStatus)
-                        pendingStatusChange = null
-                    },
+                    onClick = { onUpdateOrderStatus(order.id, newStatus); pendingStatusChange = null },
                     modifier = Modifier.testTag("confirm_order_status_button")
-                ) { Text("Sahkan") }
+                ) { SatuText(SatuStrings.get("action_confirm", language)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingStatusChange = null }) { Text("Batal") }
+                TextButton(onClick = { pendingStatusChange = null }) { SatuText(SatuStrings.get("action_cancel", language)) }
             }
         )
     }
 
     LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .background(cs.background),
+        modifier = modifier.fillMaxSize().background(cs.background),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             ScreenTitle(
-                title = when (language) { AppLanguage.MS -> "Jual"; AppLanguage.EN -> "Sell"; AppLanguage.AR -> "المبيعات" },
-                subtitle = when (language) {
-                    AppLanguage.MS -> "Urus pesanan (7 status), pelanggan, produk, stok & draf WhatsApp."
-                    AppLanguage.EN -> "Manage orders (7 statuses), customers, products, stock & WhatsApp drafts."
-                    AppLanguage.AR -> "إدارة الطلبات والعملاء والمنتجات والمخزون."
-                }
+                title = SatuStrings.get("nav_jual", language),
+                subtitle = SatuStrings.get("jual_subtitle", language)
             )
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 val tabs = listOf(
-                    "Pesanan (${orders.size})",
-                    "Pelanggan (${customers.size})",
-                    "Produk (${products.size})"
+                    "${SatuStrings.get("jual_tab_orders", language)} (${orders.size})",
+                    "${SatuStrings.get("jual_tab_customers", language)} (${customers.size})",
+                    "${SatuStrings.get("jual_tab_products", language)} (${products.size})"
                 )
                 tabs.forEachIndexed { idx, label ->
                     SegmentedButton(
@@ -112,118 +103,87 @@ fun SatuJualScreen(
                         onClick = { tab = idx },
                         shape = SegmentedButtonDefaults.itemShape(idx, tabs.size),
                         modifier = Modifier.heightIn(min = 48.dp).testTag("jual_tab_$idx")
-                    ) { Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall) }
+                    ) { SatuText(label, maxLines = 1, style = MaterialTheme.typography.labelSmall) }
                 }
             }
         }
 
         when (tab) {
-            0 -> { // ORDERS
+            0 -> {
                 item {
                     SatuCard {
-                        Text("Pesanan Baharu", style = MaterialTheme.typography.titleMedium)
+                        SatuText(SatuStrings.get("jual_new_order", language), style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SatuField(label = "Pelanggan", value = oCust, onValueChange = { oCust = it }, modifier = Modifier.weight(1f))
-                            SatuField(label = "Telefon", value = oPhone, onValueChange = { oPhone = it }, keyboardType = KeyboardType.Phone, modifier = Modifier.weight(1f))
+                            SatuField(SatuStrings.get("docs_customer", language), oCust, { oCust = it }, modifier = Modifier.weight(1f))
+                            SatuField(SatuStrings.get("notes_phone_field", language), oPhone, { oPhone = it }, keyboardType = KeyboardType.Phone, modifier = Modifier.weight(1f))
                         }
-                        SatuField(label = "Item", value = oItem, onValueChange = { oItem = it })
+                        SatuField(SatuStrings.get("docs_item", language), oItem, { oItem = it })
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SatuField(label = "Qty", value = oQty, onValueChange = { oQty = it }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
-                            SatuField(label = "Harga / unit", value = oPrice, onValueChange = { oPrice = it }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
+                            SatuField(SatuStrings.get("docs_qty", language), oQty, { oQty = it }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
+                            SatuField(SatuStrings.get("docs_price", language), oPrice, { oPrice = it }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
                         }
-                        SatuField(label = "Nota penghantaran / tarikh", value = oNote, onValueChange = { oNote = it })
+                        SatuField(SatuStrings.get("jual_delivery_note", language), oNote, { oNote = it })
                         SatuPrimaryButton(
-                            text = "Simpan Pesanan (Draf)",
+                            SatuStrings.get("jual_save_order", language),
                             icon = Icons.Default.AddShoppingCart,
                             onClick = {
-                                onAddOrder(
-                                    oCust, oPhone, oItem,
-                                    MoneyMath.toDouble(MoneyMath.bd(oQty)),
-                                    MoneyMath.toDouble(MoneyMath.bd(oPrice)),
-                                    oNote
-                                )
+                                onAddOrder(oCust, oPhone, oItem, MoneyMath.toDouble(MoneyMath.bd(oQty)), MoneyMath.toDouble(MoneyMath.bd(oPrice)), oNote)
                                 oCust = ""; oPhone = ""; oItem = ""; oQty = "1"; oPrice = ""; oNote = ""
                             },
                             modifier = Modifier.testTag("add_order_button")
                         )
                     }
                 }
-                if (orders.isEmpty()) {
-                    item { SatuCard { Text("Belum ada pesanan direkodkan.", color = cs.onSurfaceVariant) } }
-                }
+                if (orders.isEmpty()) item { SatuCard { SatuText(SatuStrings.get("jual_empty_orders", language), style = MaterialTheme.typography.bodyMedium.copy(color = cs.onSurfaceVariant)) } }
                 items(orders, key = { it.id }) { order ->
                     SatuCard {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("#${order.id} · ${order.customerName}", style = MaterialTheme.typography.titleMedium)
-                                if (order.deliveryNote.isNotBlank()) {
-                                    Text(order.deliveryNote, style = MaterialTheme.typography.bodySmall.copy(color = cs.onSurfaceVariant))
-                                }
+                                SatuText("#${order.id} · ${order.customerName}", style = MaterialTheme.typography.titleMedium)
+                                if (order.deliveryNote.isNotBlank()) SatuText(order.deliveryNote, style = MaterialTheme.typography.bodySmall.copy(color = cs.onSurfaceVariant))
                             }
                             StatusPill(
-                                text = order.status.label(language),
-                                containerColor = when (order.status) {
-                                    OrderStatus.COMPLETED -> cs.primaryContainer
-                                    OrderStatus.CANCELLED -> DangerSoft
-                                    else -> GoldSoft
-                                },
-                                contentColor = when (order.status) {
-                                    OrderStatus.COMPLETED -> cs.primary
-                                    OrderStatus.CANCELLED -> DangerRed
-                                    else -> GoldText
-                                }
+                                order.status.label(language),
+                                containerColor = when (order.status) { OrderStatus.COMPLETED -> cs.primaryContainer; OrderStatus.CANCELLED -> DangerSoft; else -> GoldSoft },
+                                contentColor = when (order.status) { OrderStatus.COMPLETED -> cs.primary; OrderStatus.CANCELLED -> DangerRed; else -> GoldText }
                             )
                         }
-                        order.items.forEach { it ->
-                            Text("• ${it.description} (${it.qty.toInt()} × ${Formatters.money(it.unitPrice)})", style = MaterialTheme.typography.bodySmall)
-                        }
-                        Text(Formatters.money(order.totalAmount), style = MaterialTheme.typography.titleLarge.copy(color = cs.primary, fontWeight = FontWeight.ExtraBold))
+                        order.items.forEach { it -> SatuText("• ${it.description} (${it.qty.toInt()} × ${Formatters.money(it.unitPrice)})", style = MaterialTheme.typography.bodySmall) }
+                        SatuText(Formatters.money(order.totalAmount), style = MaterialTheme.typography.titleLarge.copy(color = cs.primary, fontWeight = FontWeight.Bold))
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(OrderStatus.entries) { st ->
                                 FilterChip(
                                     selected = order.status == st,
                                     onClick = { if (order.status != st) pendingStatusChange = order to st },
-                                    label = { Text(st.label(language)) },
+                                    label = { SatuText(st.label(language)) },
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 )
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                            SatuSecondaryButton(
-                                text = "Ke Invoice",
-                                icon = Icons.Default.Receipt,
-                                onClick = { onConvertOrderToInvoice(order) },
-                                modifier = Modifier.weight(1f).testTag("order_to_inv_${order.id}")
-                            )
+                            SatuSecondaryButton(SatuStrings.get("notes_to_invoice", language), icon = Icons.Default.Receipt, onClick = { onConvertOrderToInvoice(order) }, modifier = Modifier.weight(1f).testTag("order_to_inv_${order.id}"))
                             IconButton(onClick = {
-                                val msg = "Hi ${order.customerName}! Pesanan #${order.id} (${Formatters.money(order.totalAmount)}) — status: ${order.status.label(language)}. Terima kasih daripada ${profile.business.ifBlank { "SATU" }}."
-                                DocumentExporter.shareViaWhatsApp(context, msg, order.customerPhone)
-                            }) { Icon(Icons.Default.Chat, contentDescription = "WhatsApp draft", tint = cs.primary) }
-                            IconButton(onClick = { onDeleteOrder(order.id) }) {
-                                Icon(Icons.Default.DeleteOutline, contentDescription = "Delete order", tint = DangerRed)
-                            }
+                                DocumentExporter.shareViaWhatsApp(context, "#${order.id} ${order.customerName} (${Formatters.money(order.totalAmount)}) — ${order.status.label(language)}", order.customerPhone)
+                            }) { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.Chat, contentDescription = SatuStrings.get("action_whatsapp", language), tint = cs.primary) }
+                            IconButton(onClick = { onDeleteOrder(order.id) }) { Icon(Icons.Default.DeleteOutline, contentDescription = SatuStrings.get("action_delete", language), tint = DangerRed) }
                         }
                     }
                 }
             }
-
-            1 -> { // CUSTOMERS
+            1 -> {
                 item {
                     SatuCard {
-                        Text("Pelanggan Baharu", style = MaterialTheme.typography.titleMedium)
-                        SatuField(label = "Nama", value = cName, onValueChange = { cName = it })
+                        SatuText(SatuStrings.get("jual_new_customer", language), style = MaterialTheme.typography.titleMedium)
+                        SatuField(SatuStrings.get("jual_name", language), cName, { cName = it })
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SatuField(label = "Telefon", value = cPhone, onValueChange = { cPhone = it }, keyboardType = KeyboardType.Phone, modifier = Modifier.weight(1f))
-                            SatuField(label = "Peringatan ulang", value = cRemind, onValueChange = { cRemind = it }, placeholder = "Setiap Jumaat", modifier = Modifier.weight(1f))
+                            SatuField(SatuStrings.get("notes_phone_field", language), cPhone, { cPhone = it }, keyboardType = KeyboardType.Phone, modifier = Modifier.weight(1f))
+                            SatuField(SatuStrings.get("jual_repeat_remind", language), cRemind, { cRemind = it }, modifier = Modifier.weight(1f))
                         }
-                        SatuField(label = "Alamat / kawasan", value = cAddr, onValueChange = { cAddr = it })
+                        SatuField(SatuStrings.get("jual_address", language), cAddr, { cAddr = it })
                         SatuPrimaryButton(
-                            text = "Simpan Pelanggan",
+                            SatuStrings.get("jual_save_customer", language),
                             icon = Icons.Default.PersonAdd,
-                            onClick = {
-                                onAddCustomer(cName, cPhone, cAddr, cRemind)
-                                cName = ""; cPhone = ""; cAddr = ""; cRemind = ""
-                            },
+                            onClick = { onAddCustomer(cName, cPhone, cAddr, cRemind); cName = ""; cPhone = ""; cAddr = ""; cRemind = "" },
                             modifier = Modifier.testTag("add_customer_button")
                         )
                     }
@@ -233,48 +193,40 @@ fun SatuJualScreen(
                     SatuCard {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(cust.name, style = MaterialTheme.typography.titleMedium)
-                                if (cust.phone.isNotBlank()) Text(cust.phone, style = MaterialTheme.typography.bodySmall)
-                                if (cust.address.isNotBlank()) Text(cust.address, style = MaterialTheme.typography.bodySmall.copy(color = cs.onSurfaceVariant))
-                                if (cust.repeatReminder.isNotBlank()) Text("Ulang: ${cust.repeatReminder}", style = MaterialTheme.typography.labelSmall.copy(color = GoldAccent))
-                                Text("Sejarah pesanan: $historyCount", style = MaterialTheme.typography.labelSmall.copy(color = cs.primary))
+                                SatuText(cust.name, style = MaterialTheme.typography.titleMedium)
+                                if (cust.phone.isNotBlank()) SatuText(cust.phone, style = MaterialTheme.typography.bodySmall)
+                                if (cust.address.isNotBlank()) SatuText(cust.address, style = MaterialTheme.typography.bodySmall.copy(color = cs.onSurfaceVariant))
+                                if (cust.repeatReminder.isNotBlank()) SatuText(cust.repeatReminder, style = MaterialTheme.typography.labelSmall.copy(color = GoldAccent))
+                                SatuText("${SatuStrings.get("jual_order_history", language)}: $historyCount", style = MaterialTheme.typography.labelSmall.copy(color = cs.primary))
                             }
                             if (cust.phone.isNotBlank()) {
-                                IconButton(onClick = {
-                                    DocumentExporter.shareViaWhatsApp(context, "Hi ${cust.name}! Nak ulang pesanan minggu ini?", cust.phone)
-                                }) { Icon(Icons.Default.Chat, contentDescription = "WhatsApp", tint = cs.primary) }
+                                IconButton(onClick = { DocumentExporter.shareViaWhatsApp(context, "Hi ${cust.name}!", cust.phone) }) {
+                                    Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.Chat, contentDescription = SatuStrings.get("action_whatsapp", language), tint = cs.primary)
+                                }
                             }
-                            IconButton(onClick = { onDeleteCustomer(cust.id) }) {
-                                Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", tint = DangerRed)
-                            }
+                            IconButton(onClick = { onDeleteCustomer(cust.id) }) { Icon(Icons.Default.DeleteOutline, contentDescription = SatuStrings.get("action_delete", language), tint = DangerRed) }
                         }
                     }
                 }
             }
-
-            2 -> { // PRODUCTS & STOCK
+            2 -> {
                 item {
                     SatuCard {
-                        Text("Produk / Stok Baharu", style = MaterialTheme.typography.titleMedium)
+                        SatuText(SatuStrings.get("jual_new_product", language), style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SatuField(label = "Nama produk", value = pName, onValueChange = { pName = it }, modifier = Modifier.weight(1f))
-                            SatuField(label = "Varian", value = pVariant, onValueChange = { pVariant = it }, modifier = Modifier.weight(0.8f))
+                            SatuField(SatuStrings.get("jual_product_name", language), pName, { pName = it }, modifier = Modifier.weight(1f))
+                            SatuField(SatuStrings.get("jual_variant", language), pVariant, { pVariant = it }, modifier = Modifier.weight(0.8f))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SatuField(label = "Harga jual", value = pPrice, onValueChange = { pPrice = it }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
-                            SatuField(label = "Kos", value = pCost, onValueChange = { pCost = it }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
-                            SatuField(label = "Stok", value = pStock, onValueChange = { pStock = it }, keyboardType = KeyboardType.Number, modifier = Modifier.weight(0.7f))
+                            SatuField(SatuStrings.get("docs_price", language), pPrice, { pPrice = it }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
+                            SatuField(SatuStrings.get("jual_cost", language), pCost, { pCost = it }, keyboardType = KeyboardType.Decimal, modifier = Modifier.weight(1f))
+                            SatuField(SatuStrings.get("jual_stock", language), pStock, { pStock = it }, keyboardType = KeyboardType.Number, modifier = Modifier.weight(0.7f))
                         }
                         SatuPrimaryButton(
-                            text = "Simpan Produk",
+                            SatuStrings.get("jual_save_product", language),
                             icon = Icons.Default.AddBox,
                             onClick = {
-                                onAddProduct(
-                                    pName, pVariant,
-                                    MoneyMath.toDouble(MoneyMath.bd(pPrice)),
-                                    MoneyMath.toDouble(MoneyMath.bd(pCost)),
-                                    pStock.toIntOrNull() ?: 0
-                                )
+                                onAddProduct(pName, pVariant, MoneyMath.toDouble(MoneyMath.bd(pPrice)), MoneyMath.toDouble(MoneyMath.bd(pCost)), pStock.toIntOrNull() ?: 0)
                                 pName = ""; pVariant = ""; pPrice = ""; pCost = ""; pStock = "10"
                             },
                             modifier = Modifier.testTag("add_product_button")
@@ -286,32 +238,23 @@ fun SatuJualScreen(
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(prod.name, style = MaterialTheme.typography.titleMedium)
-                                    if (prod.isLowStock) StatusPill("STOK RENDAH", DangerSoft, DangerRed)
+                                    SatuText(prod.name, style = MaterialTheme.typography.titleMedium)
+                                    if (prod.isLowStock) StatusPill(SatuStrings.get("jual_low_stock", language), DangerSoft, DangerRed)
                                 }
-                                if (prod.variant.isNotBlank()) Text(prod.variant, style = MaterialTheme.typography.bodySmall)
-                                Text("Jual ${Formatters.money(prod.unitPrice)} · Kos ${Formatters.money(prod.unitCost)}", style = MaterialTheme.typography.bodySmall.copy(color = cs.onSurfaceVariant))
+                                if (prod.variant.isNotBlank()) SatuText(prod.variant, style = MaterialTheme.typography.bodySmall)
+                                SatuText("${Formatters.money(prod.unitPrice)} · ${SatuStrings.get("jual_cost", language)} ${Formatters.money(prod.unitCost)}", style = MaterialTheme.typography.bodySmall.copy(color = cs.onSurfaceVariant))
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = { onAdjustStock(prod.id, -1) },
-                                    modifier = Modifier.testTag("stock_minus_${prod.id}")
-                                ) { Icon(Icons.Default.RemoveCircleOutline, contentDescription = "Decrease stock") }
-                                Text("${prod.stockQty}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                                IconButton(
-                                    onClick = { onAdjustStock(prod.id, 1) },
-                                    modifier = Modifier.testTag("stock_plus_${prod.id}")
-                                ) { Icon(Icons.Default.AddCircleOutline, contentDescription = "Increase stock") }
-                                IconButton(onClick = { onDeleteProduct(prod.id) }) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Delete product", tint = DangerRed)
-                                }
+                                IconButton(onClick = { onAdjustStock(prod.id, -1) }, modifier = Modifier.testTag("stock_minus_${prod.id}")) { Icon(Icons.Default.RemoveCircleOutline, contentDescription = "-") }
+                                SatuText("${prod.stockQty}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                                IconButton(onClick = { onAdjustStock(prod.id, 1) }, modifier = Modifier.testTag("stock_plus_${prod.id}")) { Icon(Icons.Default.AddCircleOutline, contentDescription = "+") }
+                                IconButton(onClick = { onDeleteProduct(prod.id) }) { Icon(Icons.Default.DeleteOutline, contentDescription = SatuStrings.get("action_delete", language), tint = DangerRed) }
                             }
                         }
                     }
                 }
             }
         }
-
         item { Spacer(modifier = Modifier.height(16.dp)) }
     }
 }

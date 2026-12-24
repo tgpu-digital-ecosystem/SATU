@@ -174,7 +174,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val lang = _state.value.language
         val note = OrderNote(
             id = System.currentTimeMillis(),
-            name = when (lang) { AppLanguage.MS -> "Nota baharu"; AppLanguage.EN -> "New note"; AppLanguage.AR -> "ملاحظة جديدة" },
+            name = SatuStrings.get("notes_new", lang),
             detail = "",
             category = category
         )
@@ -214,21 +214,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun createDocumentFromCalculator(type: DocumentType = DocumentType.INVOICE): Long {
+        val lang = _state.value.language
         val b = _state.value.calculator.breakdown
         val nextId = (_state.value.invoices.maxOfOrNull { it.id } ?: 0L) + 1L
         val qty = MoneyMath.toDouble(b.quantity).coerceAtLeast(1.0)
         val price = MoneyMath.toDouble(b.sellingPricePerUnit)
         val inv = Invoice(
             id = nextId,
-            customer = when (_state.value.language) { AppLanguage.MS -> "Pelanggan"; AppLanguage.EN -> "Customer"; AppLanguage.AR -> "عميل" },
+            customer = SatuStrings.get("docs_customer", lang),
             qty = qty,
             unitPrice = price,
-            items = listOf(InvoiceLineItem(1L, "Produk", qty, price)),
+            items = listOf(InvoiceLineItem(1L, SatuStrings.get("docs_item", lang), qty, price)),
             discount = MoneyMath.toDouble(b.discountAmount),
             delivery = MoneyMath.toDouble(b.deliveryPerOrder),
             amount = MoneyMath.toDouble(b.netRevenue + b.deliveryPerOrder),
             documentType = type,
-            date = Formatters.todayLabel()
+            date = Formatters.todayLabel(lang)
         )
         _state.update { val n = it.copy(invoices = it.invoices + inv); persist(n); n }
         return nextId
@@ -251,13 +252,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- DOCUMENTS (QTN / INV / RCP) ---
     fun addDocument(type: DocumentType) {
+        val lang = _state.value.language
         val nextId = (_state.value.invoices.maxOfOrNull { it.id } ?: 0L) + 1L
         val inv = Invoice(
             id = nextId,
-            customer = when (_state.value.language) { AppLanguage.MS -> "Pelanggan baharu"; AppLanguage.EN -> "New customer"; AppLanguage.AR -> "عميل جديد" },
+            customer = SatuStrings.get("docs_customer", lang),
             items = listOf(InvoiceLineItem(1L, "", 1.0, 0.0)),
             documentType = type,
-            date = Formatters.todayLabel()
+            date = Formatters.todayLabel(lang)
         )
         _state.update { val n = it.copy(invoices = it.invoices + inv); persist(n); n }
     }
@@ -293,7 +295,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun convertQuotationToInvoice(id: Long) {
         updateInvoice(id) { it.copy(documentType = DocumentType.INVOICE, referenceCode = "INV-${it.id.toString().padStart(4, '0')}") }
-        setBanner("Sebut harga ditukar kepada Invoice.")
+        setBanner(SatuStrings.get("docs_converted_banner", _state.value.language))
     }
 
     fun markInvoicePaid(id: Long) {
@@ -410,17 +412,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveExtractedOrderDraft(draft: ExtractedOrderDraft) {
+        val lang = _state.value.language
         val qty = (draft.quantity ?: 1).toDouble()
         val price = draft.unitPriceRm ?: 0.0
         addSalesOrder(
-            customerName = "Draf AI (Sahkan)",
+            customerName = SatuStrings.get("status_draft", lang),
             customerPhone = "",
-            itemName = draft.product.ifBlank { "Pesanan" },
+            itemName = draft.product.ifBlank { SatuStrings.get("docs_item", lang) },
             qty = qty,
             unitPrice = price,
             deliveryNote = draft.deliveryDateNote
         )
-        setBanner("Draf pesanan disimpan ke Jual untuk pengesahan.")
+        setBanner(SatuStrings.get("ai_draft_saved_banner", lang))
     }
 
     // --- BACKUP / EXPORT / RESET ---
@@ -460,10 +463,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
 
     fun wipeSatuLocalDataOnly() {
+        val lang = _state.value.language
         repo.clearSatuLocalDataOnly()
         _state.update {
             SatuUiState(language = it.language, themeMode = it.themeMode, flags = it.flags)
         }
-        setBanner("Rekod SATU tempatan telah dipadam.")
+        setBanner(SatuStrings.get("banner_wiped", lang))
     }
 }
